@@ -1,0 +1,186 @@
+// @ts-nocheck
+import "./tax-app.css";
+import React, { useMemo, useState } from 'react';
+
+import {
+  Bot, Home, Wallet, Gift, Calculator, MessageCircle, FileText, Settings,
+  ChartNoAxesCombined, ShieldCheck, Users, BriefcaseBusiness, Store,
+  Laptop, ChevronRight, ChevronLeft, ArrowRight, ArrowUpRight, Send,
+  CheckCircle2, CircleHelp, Download, Sparkles, Menu, X, HeartPulse,
+  BookOpenCheck, ClipboardList, Landmark, FileCheck2, Lightbulb, LockKeyhole
+} from 'lucide-react';
+
+const navItems = [
+  { id: 'home', label: 'หน้าแรก', icon: Home },
+  { id: 'income', label: 'กรอกข้อมูลรายได้', icon: Wallet },
+  { id: 'deductions', label: 'ค่าลดหย่อนภาษี', icon: Gift },
+  { id: 'calculator', label: 'คำนวณภาษี', icon: Calculator },
+  { id: 'expenses', label: 'จัดการรายได้-ค่าใช้จ่าย', icon: BriefcaseBusiness },
+  { id: 'chat', label: 'AI Tax Chat', icon: MessageCircle },
+  { id: 'reports', label: 'รายงานและเอกสาร', icon: ChartNoAxesCombined },
+];
+
+const userTypes = [
+  { id: 'salary', title: 'พนักงานประจำ', detail: 'เงินเดือนและโบนัส', icon: BriefcaseBusiness, tint: 'blue' },
+  { id: 'freelance', title: 'ฟรีแลนซ์', detail: 'รับจ้างและบริการ', icon: Laptop, tint: 'purple' },
+  { id: 'seller', title: 'แม่ค้าออนไลน์', detail: 'ขายสินค้าออนไลน์', icon: Store, tint: 'orange' },
+  { id: 'professional', title: 'วิชาชีพอิสระ', detail: 'ตรวจประเภทเงินได้ก่อน', icon: Users, tint: 'green' },
+];
+
+const deductionGroups = [
+  { title: 'ส่วนตัวและครอบครัว', total: 60000, tint: 'blue', icon: Users, items: [
+    { name: 'ค่าลดหย่อนส่วนตัว', amount: 60000, checked: true },
+    { name: 'คู่สมรสไม่มีเงินได้', amount: 0, checked: false },
+    { name: 'บุตร', amount: 0, checked: false },
+    { name: 'บิดามารดา', amount: 0, checked: false },
+  ]},
+  { title: 'ประกันและสุขภาพ', total: 0, tint: 'green', icon: HeartPulse, items: [
+    { name: 'ประกันชีวิต', amount: 0, checked: false },
+    { name: 'ประกันสุขภาพ', amount: 0, checked: false },
+    { name: 'ประกันสังคม', amount: 0, checked: false },
+  ]},
+  { title: 'การลงทุน', total: 0, tint: 'purple', icon: ChartNoAxesCombined, items: [
+    { name: 'กองทุน SSF / RMF', amount: 0, checked: false },
+    { name: 'กองทุนสำรองเลี้ยงชีพ', amount: 0, checked: false },
+  ]},
+  { title: 'บ้านและการศึกษา', total: 0, tint: 'orange', icon: Home, items: [
+    { name: 'ดอกเบี้ยเงินกู้บ้าน', amount: 0, checked: false },
+    { name: 'ค่าใช้จ่ายเพื่อการศึกษา', amount: 0, checked: false },
+  ]},
+  { title: 'บริจาค', total: 0, tint: 'pink', icon: Gift, items: [
+    { name: 'เงินบริจาค', amount: 0, checked: false },
+  ]},
+];
+
+function money(n) {
+  return new Intl.NumberFormat('th-TH', { maximumFractionDigits: 0 }).format(n || 0);
+}
+function Robot({ small = false }) {
+  return <span className={`robot ${small ? 'robot-small' : ''}`}><Bot size={small ? 20 : 27} /></span>;
+}
+export default function TaxApp() {
+  const [page, setPage] = useState('home');
+  const [mobileNav, setMobileNav] = useState(false);
+  const [userType, setUserType] = useState('salary');
+  const [taxYear, setTaxYear] = useState('2568');
+  const [monthlySalary, setMonthlySalary] = useState('35000');
+  const [bonus, setBonus] = useState('0');
+  const [otherIncome, setOtherIncome] = useState('0');
+  const [chatInput, setChatInput] = useState('');
+  const [messages, setMessages] = useState([
+    { role: 'assistant', text: 'สวัสดีค่ะ ฉันคือ AI Tax Assistant ช่วยอธิบายเรื่องภาษีให้เข้าใจง่ายได้ ลองถามคำถามภาษี หรือเลือกคำถามตัวอย่างด้านล่างได้เลยค่ะ' }
+  ]);
+  const [selectedDeductions, setSelectedDeductions] = useState(['ค่าลดหย่อนส่วนตัว']);
+  const [deductionAmounts, setDeductionAmounts] = useState({ 'ค่าลดหย่อนส่วนตัว': '60000' });
+  const [showDemo, setShowDemo] = useState(true);
+
+  const annualIncome = Math.max(0, Number(monthlySalary || 0) * 12 + Number(bonus || 0) + Number(otherIncome || 0));
+  const deductionTotal = useMemo(() => selectedDeductions.reduce((sum, name) => sum + Math.max(0, Number(deductionAmounts[name] || 0)), 0), [selectedDeductions, deductionAmounts]);
+  const salaryExpense = Math.min(100000, annualIncome * 0.5);
+  const taxableIncome = Math.max(0, annualIncome - salaryExpense - deductionTotal);
+  // DEMO ONLY: simplified progressive bands for UI demonstration, not a verified filing calculator.
+  const estimatedTax = Math.round(
+    Math.min(taxableIncome, 150000) * 0 +
+    Math.max(0, Math.min(taxableIncome, 300000) - 150000) * 0.05 +
+    Math.max(0, Math.min(taxableIncome, 500000) - 300000) * 0.10 +
+    Math.max(0, Math.min(taxableIncome, 750000) - 500000) * 0.15 +
+    Math.max(0, Math.min(taxableIncome, 1000000) - 750000) * 0.20 +
+    Math.max(0, Math.min(taxableIncome, 2000000) - 1000000) * 0.25 +
+    Math.max(0, Math.min(taxableIncome, 5000000) - 2000000) * 0.30 +
+    Math.max(0, taxableIncome - 5000000) * 0.35
+  );
+
+  const go = (id) => { setPage(id); setMobileNav(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const sendChat = (text = chatInput) => {
+    const q = text.trim();
+    if (!q) return;
+    setMessages(prev => [...prev, { role: 'user', text: q }]);
+    setChatInput('');
+    const lower = q.toLowerCase();
+    let answer = 'เพื่อให้ตอบได้ถูกต้อง ขอทราบปีภาษี ประเภทเงินได้ และรายละเอียดที่เกี่ยวข้องเพิ่มเติมค่ะ คำตอบในต้นแบบนี้เป็นข้อมูลตัวอย่าง โปรดตรวจสอบกับกรมสรรพากรก่อนนำไปใช้จริง';
+    if (lower.includes('เงินเดือน') || lower.includes('ภาษี')) answer = 'โดยทั่วไป การประเมินภาษีต้องพิจารณารายได้ตลอดปี ค่าใช้จ่าย ค่าลดหย่อน และภาษีหัก ณ ที่จ่ายค่ะ หากคุณกรอกข้อมูลในหน้า “กรอกข้อมูลรายได้” ระบบต้นแบบจะแสดงตัวอย่างการสรุปข้อมูลให้ดูได้ ทั้งนี้คำตอบนี้ยังไม่ได้เชื่อมต่อฐานความรู้ภาษีที่ตรวจสอบแล้ว';
+    if (lower.includes('พ่อ') || lower.includes('แม่') || lower.includes('บิดา') || lower.includes('มารดา')) answer = 'การใช้สิทธิลดหย่อนบิดามารดามีเงื่อนไข เช่น อายุ รายได้ของบิดามารดา และการใช้สิทธิของบุตรคนอื่นในปีภาษีนั้น ควรตรวจสอบข้อกำหนดของปีภาษีที่เกี่ยวข้องและเอกสารทางการก่อนสรุปสิทธิค่ะ';
+    if (lower.includes('ออนไลน์') || lower.includes('ขายของ')) answer = 'รายได้จากการขายของออนไลน์ต้องพิจารณาลักษณะกิจกรรม รายรับ ต้นทุน และค่าใช้จ่ายจริง เพื่อจำแนกประเภทเงินได้ให้เหมาะสม อย่าเลือกประเภทเงินได้จากชื่อแพลตฟอร์มเพียงอย่างเดียวค่ะ';
+    setTimeout(() => setMessages(prev => [...prev, { role: 'assistant', text: answer }]), 250);
+  };
+
+  const Sidebar = () => <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+    <div className="brand"><Robot /><div><strong>AI Tax Assistant</strong><small>ผู้ช่วยภาษีอัจฉริยะ</small></div><button className="icon-button mobile-close" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
+    <div className="nav-caption">เมนูหลัก</div>
+    <nav>{navItems.map(item => {
+      const Icon = item.icon;
+      return <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => go(item.id)}><Icon size={18}/><span>{item.label}</span>{page === item.id && <ChevronRight size={16} className="nav-chevron"/>}</button>;
+    })}</nav>
+    <div className="sidebar-bottom">
+      <div className="security-note"><ShieldCheck size={20}/><div><strong>ออกแบบโดยคำนึงถึงความปลอดภัย</strong><small>ต้นแบบนี้ใช้ข้อมูลจำลองเท่านั้น</small></div></div>
+      <button className="nav-item" onClick={() => go('settings')}><Settings size={18}/><span>ตั้งค่า</span></button>
+    </div>
+  </aside>;
+
+  const Header = ({ eyebrow, title, subtitle, icon: Icon = Sparkles }) => <div className="page-heading">
+    <div className="heading-icon"><Icon size={25}/></div>
+    <div><div className="eyebrow">{eyebrow || 'AI TAX ASSISTANT'}</div><h1>{title}</h1><p>{subtitle}</p></div>
+  </div>;
+
+  const DemoBanner = () => showDemo && <div className="demo-banner"><CircleHelp size={18}/><span><strong>โหมดต้นแบบ:</strong> ข้อมูลและผลลัพธ์เป็นตัวอย่าง ยังไม่ใช่คำแนะนำหรือผลคำนวณสำหรับยื่นภาษีจริง</span><button aria-label="ปิดข้อความ" onClick={() => setShowDemo(false)}><X size={16}/></button></div>;
+
+  const HomePage = () => <><div className="hero-card">
+    <div className="hero-copy"><span className="pill"><Sparkles size={14}/> TAX MADE SIMPLE</span><h2>เรื่องภาษี<br/><em>ให้เราเป็นผู้ช่วยคุณ</em></h2><p>เข้าใจรายได้ ตรวจสอบค่าลดหย่อน และเรียนรู้เรื่องภาษีได้ง่ายขึ้นในที่เดียว</p><button className="primary-button" onClick={() => go('income')}>เริ่มต้นใช้งาน <ArrowRight size={17}/></button><div className="hero-trust"><span><ShieldCheck size={15}/> มีแหล่งอ้างอิง</span><span><BookOpenCheck size={15}/> อธิบายทีละขั้น</span></div></div>
+    <div className="hero-art"><div className="orbit orbit-one"></div><div className="orbit orbit-two"></div><div className="hero-robot"><Robot/></div><div className="floating-card float-top"><ShieldCheck size={18}/><span>ตรวจสอบสิทธิ</span></div><div className="floating-card float-bottom"><Calculator size={18}/><span>สรุปภาษีง่าย ๆ</span></div><div className="sparkle s1">✦</div><div className="sparkle s2">✧</div></div>
+  </div>
+  <div className="section-title"><div><h2>เลือกประเภทผู้ใช้งาน</h2><p>เริ่มจากลักษณะรายได้ของคุณ</p></div><span className="subtle-link">เลือกได้ภายหลัง</span></div>
+  <div className="user-grid">{userTypes.map(item => { const Icon = item.icon; return <button className={`user-card ${userType === item.id ? 'chosen' : ''}`} key={item.id} onClick={() => {setUserType(item.id); go('income')}}><span className={`icon-tile ${item.tint}`}><Icon size={23}/></span><strong>{item.title}</strong><small>{item.detail}</small><span className="card-arrow"><ArrowUpRight size={16}/></span></button>})}</div>
+  <div className="section-title"><div><h2>ผู้ช่วยของคุณทำอะไรได้บ้าง?</h2><p>เลือกฟังก์ชันเพื่อเริ่มต้นใช้งาน</p></div></div>
+  <div className="feature-grid">
+    {[{id:'deductions',icon:Gift,title:'ตรวจสอบค่าลดหย่อน',desc:'ตอบคำถามเพื่อเช็กสิทธิที่อาจเข้าเงื่อนไข'},{id:'calculator',icon:Calculator,title:'คำนวณภาษี',desc:'ดูตัวอย่างการคำนวณทีละขั้น'},{id:'chat',icon:MessageCircle,title:'ถาม AI เรื่องภาษี',desc:'ถามคำถามและดูคำตอบตัวอย่าง'},{id:'reports',icon:FileText,title:'เอกสารและรายงาน',desc:'ดูรายการเอกสารที่ควรเตรียม'}].map(f => {const Icon=f.icon;return <button className="feature-card" key={f.id} onClick={()=>go(f.id)}><span className="feature-icon"><Icon size={21}/></span><span><strong>{f.title}</strong><small>{f.desc}</small></span><ChevronRight size={17}/></button>})}
+  </div>
+  <div className="bottom-tip"><Lightbulb size={22}/><div><strong>เริ่มต้นง่าย ๆ ไม่ต้องรู้เรื่องภาษีมาก่อน</strong><p>ตอบคำถามตามจริง ระบบจะช่วยจัดระเบียบข้อมูลและอธิบายขั้นตอนให้เข้าใจง่ายขึ้น</p></div></div>
+  </>;
+
+  const IncomePage = () => <><Header title="กรอกข้อมูลรายได้" subtitle="เริ่มจากข้อมูลพื้นฐาน เพื่อเตรียมสรุปรายได้ในต้นแบบ" icon={Wallet}/><DemoBanner/>
+    <div className="two-column"><div className="panel"><div className="panel-title"><span className="step-number">1</span><div><h3>ข้อมูลรายได้ของคุณ</h3><p>กรอกตัวเลขสมมติหรือข้อมูลทดสอบเท่านั้น</p></div></div>
+      <label>ปีภาษี<select value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569 (ต้องตรวจสอบกฎที่ใช้)</option></select></label>
+      <label>ประเภทผู้ใช้งาน<select value={userType} onChange={e=>setUserType(e.target.value)}>{userTypes.map(u=><option value={u.id} key={u.id}>{u.title}</option>)}</select></label>
+      <label>รายได้ต่อเดือน (บาท)<input type="number" min="0" value={monthlySalary} onChange={e=>setMonthlySalary(e.target.value)} placeholder="เช่น 35000"/></label>
+      <label>โบนัสรวมทั้งปี (บาท)<input type="number" min="0" value={bonus} onChange={e=>setBonus(e.target.value)} placeholder="0"/></label>
+      <label>รายได้อื่นทั้งปี (บาท)<input type="number" min="0" value={otherIncome} onChange={e=>setOtherIncome(e.target.value)} placeholder="0"/></label>
+      <div className="form-actions"><button className="secondary-button" onClick={()=>go('home')}><ChevronLeft size={16}/> ย้อนกลับ</button><button className="primary-button" onClick={()=>go('deductions')}>ต่อไป: ค่าลดหย่อน <ArrowRight size={16}/></button></div>
+    </div><div className="panel soft-panel"><div className="mini-robot"><Robot/></div><h3>ทำไมต้องกรอกข้อมูลนี้?</h3><p>รายได้ทั้งปีเป็นจุดเริ่มต้นของการประเมินภาษี ระบบจริงควรพิจารณาประเภทเงินได้ ค่าใช้จ่าย ค่าลดหย่อน และภาษีหัก ณ ที่จ่ายตามกฎของปีภาษี</p><div className="summary-mini"><span>รายได้ต่อปีจากข้อมูลที่กรอก</span><strong>฿ {money(annualIncome)}</strong><small>เป็นยอดเบื้องต้น ยังไม่ใช่เงินได้สุทธิเพื่อเสียภาษี</small></div></div></div>
+  </>;
+
+  const DeductionsPage = () => <><Header title="ตรวจสอบค่าลดหย่อนภาษี" subtitle="เลือกหัวข้อที่ต้องการตรวจสอบ แล้วใส่ยอดตัวอย่างเพื่อดูการสรุป" icon={Gift}/><DemoBanner/>
+    <div className="notice"><ShieldCheck size={20}/><div><strong>ตรวจสอบเงื่อนไขก่อนใช้สิทธิ</strong><p>รายการและวงเงินในต้นแบบนี้เป็นตัวอย่าง ต้องตรวจสอบกฎหมายและหลักฐานตามปีภาษีก่อนใช้งานจริง</p></div></div>
+    <div className="deduction-grid">{deductionGroups.map(group=>{const Icon=group.icon;return <div className="deduction-card" key={group.title}><div className="deduction-head"><span className={`icon-tile ${group.tint}`}><Icon size={20}/></span><div><h3>{group.title}</h3><small>เลือกเพื่อลองจัดรายการ</small></div></div>{group.items.map(item=><div className="deduction-row" key={item.name}><label className="check-label"><input type="checkbox" checked={selectedDeductions.includes(item.name)} onChange={e=>{setSelectedDeductions(prev=>e.target.checked?[...prev,item.name]:prev.filter(n=>n!==item.name)); if(e.target.checked && deductionAmounts[item.name]===undefined) setDeductionAmounts(prev=>({...prev,[item.name]:item.name==='ค่าลดหย่อนส่วนตัว'?'60000':'0'}));}}/><span>{item.name}</span></label><input className="amount-input" aria-label={`จำนวนเงิน ${item.name}`} type="number" min="0" value={deductionAmounts[item.name] ?? (item.name==='ค่าลดหย่อนส่วนตัว'?'60000':'0')} onChange={e=>setDeductionAmounts(prev=>({...prev,[item.name]:e.target.value}))}/></div>)}<button className="text-button" onClick={()=>go('chat')}>ถาม AI เกี่ยวกับสิทธินี้ <ChevronRight size={15}/></button></div>})}</div>
+    <div className="sticky-summary"><div><small>ยอดที่เลือกไว้ในต้นแบบ</small><strong>฿ {money(deductionTotal)}</strong></div><button className="primary-button" onClick={()=>go('calculator')}>ดูตัวอย่างคำนวณ <ArrowRight size={16}/></button></div>
+  </>;
+
+  const CalculatorPage = () => <><Header title="คำนวณภาษี" subtitle="ดูตัวอย่างวิธีสรุปรายได้ ค่าใช้จ่าย และค่าลดหย่อน" icon={Calculator}/><DemoBanner/>
+    <div className="result-banner"><div><span className="pill pill-white">ผลลัพธ์จากข้อมูลที่กรอก</span><h2>฿ {money(estimatedTax)}</h2><p>ภาษีประมาณการในสูตรสาธิตเท่านั้น</p></div><div className="result-graphic"><Calculator size={50}/></div></div>
+    <div className="metric-grid"><div className="metric-card"><span>รายได้รวมทั้งปี</span><strong>฿ {money(annualIncome)}</strong></div><div className="metric-card"><span>ค่าใช้จ่ายตัวอย่าง</span><strong>฿ {money(salaryExpense)}</strong></div><div className="metric-card"><span>ค่าลดหย่อนที่เลือก</span><strong>฿ {money(deductionTotal)}</strong></div><div className="metric-card highlight"><span>เงินได้หลังหักรายการข้างต้น</span><strong>฿ {money(taxableIncome)}</strong></div></div>
+    <div className="panel"><div className="panel-title"><span className="step-number">✓</span><div><h3>สรุปวิธีคำนวณในต้นแบบ</h3><p>ยอดด้านล่างแสดงวิธีแยกรายการ ไม่ใช่การยืนยันสิทธิหรือผลภาษีจริง</p></div></div><div className="calculation-row"><span>รายได้รวมทั้งปี</span><strong>฿ {money(annualIncome)}</strong></div><div className="calculation-row"><span>หักค่าใช้จ่ายตัวอย่าง</span><strong>− ฿ {money(salaryExpense)}</strong></div><div className="calculation-row"><span>หักค่าลดหย่อนที่เลือก</span><strong>− ฿ {money(deductionTotal)}</strong></div><div className="calculation-row total"><span>ยอดหลังหักรายการข้างต้น</span><strong>฿ {money(taxableIncome)}</strong></div><div className="notice warning"><CircleHelp size={20}/><div><strong>ข้อจำกัดสำคัญ</strong><p>สูตรนี้ยังไม่ครอบคลุมประเภทเงินได้ทั้งหมด เงื่อนไขเพดานค่าลดหย่อน เครดิตภาษี ภาษีหัก ณ ที่จ่าย และข้อกำหนดเฉพาะปี จึงห้ามใช้ยอดนี้ยื่นภาษีจริง</p></div></div><div className="form-actions"><button className="secondary-button" onClick={()=>go('income')}><ChevronLeft size={16}/> แก้ไขรายได้</button><button className="primary-button" onClick={()=>go('reports')}>ดูรายการเอกสาร <ArrowRight size={16}/></button></div></div>
+  </>;
+
+  const ChatPage = () => <><Header title="AI Tax Consultant" subtitle="ถามเรื่องภาษีด้วยภาษาที่เข้าใจง่าย" icon={MessageCircle}/><DemoBanner/>
+    <div className="chat-layout"><div className="chat-panel"><div className="chat-top"><Robot/><div><strong>AI Tax Assistant</strong><small><span className="status-dot"></span> โหมดตัวอย่าง — ยังไม่เชื่อม AI จริง</small></div></div><div className="chat-messages">{messages.map((m,i)=><div key={i} className={`message ${m.role}`}><div className="message-avatar">{m.role==='assistant'?<Bot size={17}/>:<Users size={17}/>}</div><div className="message-bubble">{m.text}</div></div>)}</div><div className="suggested-questions"><span>ลองถามคำถามเหล่านี้</span>{['เงินเดือนต้องเสียภาษีไหม?','พ่อแม่ลดหย่อนภาษีได้หรือไม่?','ขายของออนไลน์ต้องเตรียมอะไรบ้าง?'].map(q=><button key={q} onClick={()=>sendChat(q)}>{q}<ArrowUpRight size={14}/></button>)}</div><form className="chat-input" onSubmit={e=>{e.preventDefault();sendChat()}}><input value={chatInput} onChange={e=>setChatInput(e.target.value)} placeholder="พิมพ์คำถามเกี่ยวกับภาษี..." aria-label="พิมพ์คำถาม"/><button className="send-button" type="submit" aria-label="ส่งคำถาม"><Send size={18}/></button></form></div><aside className="chat-aside"><div className="panel"><span className="icon-tile blue"><BookOpenCheck size={20}/></span><h3>คำตอบที่ดีควรมีอะไร?</h3><ul className="check-list"><li><CheckCircle2/> อธิบายด้วยภาษาง่าย</li><li><CheckCircle2/> ถามข้อมูลเพิ่มเมื่อจำเป็น</li><li><CheckCircle2/> แสดงแหล่งอ้างอิงทางการ</li><li><CheckCircle2/> ระบุข้อจำกัดให้ชัดเจน</li></ul></div><div className="panel"><span className="icon-tile green"><LockKeyhole size={20}/></span><h3>อย่าใส่ข้อมูลส่วนตัวจริง</h3><p>ในต้นแบบนี้ไม่ควรพิมพ์เลขบัตรประชาชน ข้อมูลบัญชีธนาคาร หรือเอกสารภาษีจริง</p></div></aside></div>
+  </>;
+
+  const ExpensesPage = () => <><Header title="จัดการรายได้และค่าใช้จ่าย" subtitle="ตัวอย่างการจัดหมวดหมู่รายได้และค่าใช้จ่าย" icon={BriefcaseBusiness}/><DemoBanner/><div className="panel"><div className="panel-title"><span className="step-number">1</span><div><h3>รายการตัวอย่าง</h3><p>ข้อมูลสาธิตเพื่อทดลองหน้าจอเท่านั้น</p></div></div>{[{name:'เงินเดือน',type:'รายได้',amount:monthlySalary?Number(monthlySalary)*12:0},{name:'โบนัส',type:'รายได้',amount:Number(bonus||0)},{name:'รายได้อื่น',type:'รายได้',amount:Number(otherIncome||0)}].map((x,i)=><div className="expense-row" key={x.name}><span className="expense-symbol"><Wallet size={18}/></span><div className="expense-main"><strong>{x.name}</strong><small>{x.type} · ข้อมูลจำลอง</small></div><strong>฿ {money(x.amount)}</strong></div>)}<div className="calculation-row total"><span>รวมรายได้ที่บันทึก</span><strong>฿ {money(annualIncome)}</strong></div><button className="primary-button" onClick={()=>go('income')}>แก้ไขข้อมูลรายได้ <ArrowRight size={16}/></button></div></>;
+
+  const ReportsPage = () => <><Header title="รายงานและเอกสาร" subtitle="ดูรายการข้อมูลและเอกสารที่ควรตรวจสอบก่อนยื่นแบบ" icon={FileText}/><DemoBanner/><div className="two-column"><div className="panel"><div className="panel-title"><span className="step-number">1</span><div><h3>รายการเอกสารที่ควรตรวจสอบ</h3><p>รายการทั่วไป ตัวอย่างนี้ไม่ใช่รายการบังคับสำหรับทุกคน</p></div></div>{['หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) หากมี','เอกสารรายได้และหลักฐานการรับเงิน','หลักฐานค่าลดหย่อนที่เกี่ยวข้องและเข้าเงื่อนไข','เอกสารประกันหรือกองทุน หากใช้สิทธิ','หลักฐานค่าใช้จ่ายที่เกี่ยวข้องกับเงินได้'].map((x,i)=><label className="document-row" key={x}><input type="checkbox"/><FileCheck2 size={20}/><span>{x}</span></label>)}<button className="secondary-button" onClick={()=>window.print()}><Download size={16}/> พิมพ์ / บันทึกเป็น PDF</button></div><div className="panel soft-panel"><span className="icon-tile blue"><ClipboardList size={22}/></span><h3>สรุปข้อมูลตัวอย่าง</h3><div className="summary-line"><span>ปีภาษี</span><strong>{taxYear}</strong></div><div className="summary-line"><span>รายได้รวม</span><strong>฿ {money(annualIncome)}</strong></div><div className="summary-line"><span>ค่าลดหย่อนที่เลือก</span><strong>฿ {money(deductionTotal)}</strong></div><div className="summary-line"><span>ผลภาษีในสูตรสาธิต</span><strong className="text-blue">฿ {money(estimatedTax)}</strong></div><p className="small-note">ผลลัพธ์ทั้งหมดเป็นข้อมูลจำลอง ต้องตรวจสอบกับหลักเกณฑ์ทางการก่อนนำไปใช้</p><button className="primary-button full-width" onClick={()=>go('calculator')}>กลับไปดูการคำนวณ <ArrowRight size={16}/></button></div></div></>;
+
+  const SettingsPage = () => <><Header title="ตั้งค่า" subtitle="ตัวเลือกทั่วไปสำหรับต้นแบบ" icon={Settings}/><div className="panel settings-panel"><div className="setting-row"><div><strong>แสดงคำเตือนโหมดต้นแบบ</strong><small>เตือนว่าข้อมูลและผลคำนวณเป็นตัวอย่าง</small></div><input type="checkbox" checked={showDemo} onChange={e=>setShowDemo(e.target.checked)}/></div><div className="setting-row"><div><strong>ปีภาษีที่เลือก</strong><small>ใช้แสดงในหน้าสรุป</small></div><select value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569</option></select></div><button className="secondary-button" onClick={()=>{setMonthlySalary('35000');setBonus('0');setOtherIncome('0');setSelectedDeductions(['ค่าลดหย่อนส่วนตัว']);setDeductionAmounts({'ค่าลดหย่อนส่วนตัว':'60000'});setMessages([{role:'assistant',text:'สวัสดีค่ะ ฉันคือ AI Tax Assistant ช่วยอธิบายเรื่องภาษีให้เข้าใจง่ายได้ ลองถามคำถามภาษี หรือเลือกคำถามตัวอย่างด้านล่างได้เลยค่ะ'}]);}}>รีเซ็ตข้อมูลตัวอย่าง</button></div></>;
+
+  const pageMap = { home: <HomePage/>, income: <IncomePage/>, deductions: <DeductionsPage/>, calculator: <CalculatorPage/>, expenses: <ExpensesPage/>, chat: <ChatPage/>, reports: <ReportsPage/>, settings: <SettingsPage/> };
+  const titles = {home:'หน้าแรก',income:'กรอกข้อมูลรายได้',deductions:'ค่าลดหย่อนภาษี',calculator:'คำนวณภาษี',expenses:'จัดการรายได้-ค่าใช้จ่าย',chat:'AI Tax Chat',reports:'รายงานและเอกสาร',settings:'ตั้งค่า'};
+
+  return <div className="app-shell">
+    {mobileNav && <button className="mobile-scrim" aria-label="ปิดเมนู" onClick={()=>setMobileNav(false)}></button>}
+    <Sidebar/>
+    <main className="main-area">
+      <header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={21}/></button><div className="breadcrumb"><span>AI Tax Assistant</span><ChevronRight size={14}/><strong>{titles[page]}</strong></div><div className="topbar-right"><span className="demo-pill"><span></span> Prototype</span><button className="avatar-button" title="โปรไฟล์ผู้ใช้"><Users size={17}/></button></div></header>
+      <div className="page-content">{pageMap[page] || pageMap.home}</div>
+      <footer className="footer"><div className="footer-brand"><Robot small/><span>AI Tax Assistant</span></div><span>ต้นแบบเพื่อสาธิต · ไม่ใช่บริการยื่นภาษี</span><a href="https://www.rd.go.th/" target="_blank" rel="noreferrer">กรมสรรพากร <ArrowUpRight size={13}/></a></footer>
+    </main>
+  </div>;
+}
+
