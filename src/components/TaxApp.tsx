@@ -9,7 +9,6 @@ import {
   CheckCircle2, CircleHelp, Download, Sparkles, Menu, X, HeartPulse,
   BookOpenCheck, ClipboardList, Landmark, FileCheck2, Lightbulb, LockKeyhole
 } from 'lucide-react';
-import './styles.css';
 
 const navItems = [
   { id: 'home', label: 'หน้าแรก', icon: Home },
