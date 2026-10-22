@@ -170,7 +170,7 @@ export default function TaxApp() {
 
   const SettingsPage = () => <><Header title="ตั้งค่า" subtitle="ตัวเลือกทั่วไปสำหรับต้นแบบ" icon={Settings}/><div className="panel settings-panel"><div className="setting-row"><div><strong>แสดงคำเตือนโหมดต้นแบบ</strong><small>เตือนว่าข้อมูลและผลคำนวณเป็นตัวอย่าง</small></div><input type="checkbox" checked={showDemo} onChange={e=>setShowDemo(e.target.checked)}/></div><div className="setting-row"><div><strong>ปีภาษีที่เลือก</strong><small>ใช้แสดงในหน้าสรุป</small></div><select value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569</option></select></div><button className="secondary-button" onClick={()=>{setMonthlySalary('35000');setBonus('0');setOtherIncome('0');setSelectedDeductions(['ค่าลดหย่อนส่วนตัว']);setDeductionAmounts({'ค่าลดหย่อนส่วนตัว':'60000'});setMessages([{role:'assistant',text:'สวัสดีค่ะ ฉันคือ AI Tax Assistant ช่วยอธิบายเรื่องภาษีให้เข้าใจง่ายได้ ลองถามคำถามภาษี หรือเลือกคำถามตัวอย่างด้านล่างได้เลยค่ะ'}]);}}>รีเซ็ตข้อมูลตัวอย่าง</button></div></>;
 
-  const pageMap = { home: <HomePage/>, income: <IncomePage/>, deductions: <DeductionsPage/>, calculator: <CalculatorPage/>, expenses: <ExpensesPage/>, chat: <ChatPage/>, reports: <ReportsPage/>, settings: <SettingsPage/> };
+  const pageMap = { home: HomePage(), income: IncomePage(), deductions: DeductionsPage(), calculator: CalculatorPage(), expenses: ExpensesPage(), chat: ChatPage(), reports: ReportsPage(), settings: SettingsPage() };
   const titles = {home:'หน้าแรก',income:'กรอกข้อมูลรายได้',deductions:'ค่าลดหย่อนภาษี',calculator:'คำนวณภาษี',expenses:'จัดการรายได้-ค่าใช้จ่าย',chat:'AI Tax Chat',reports:'รายงานและเอกสาร',settings:'ตั้งค่า'};
 
   return <div className="app-shell">
