@@ -1,6 +1,9 @@
 // @ts-nocheck
 import "./tax-app.css";
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useTaxData, WELCOME } from '@/lib/tax-data';
+import { computeSummary, validateAmount } from '@/lib/tax';
 
 import {
   Bot, Home, Wallet, Gift, Calculator, MessageCircle, FileText, Settings,
@@ -58,50 +61,49 @@ function money(n) {
 function Robot({ small = false }) {
   return <span className={`robot ${small ? 'robot-small' : ''}`}><Bot size={small ? 20 : 27} /></span>;
 }
-export default function TaxApp() {
-  const [page, setPage] = useState('home');
+const PATHS = { home: '/', income: '/income', deductions: '/deductions', calculator: '/calculator', expenses: '/expenses', chat: '/chat', reports: '/reports', settings: '/settings' };
+const DOCS = ['หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) หากมี','เอกสารรายได้และหลักฐานการรับเงิน','หลักฐานค่าลดหย่อนที่เกี่ยวข้องและเข้าเงื่อนไข','เอกสารประกันหรือกองทุน หากใช้สิทธิ','หลักฐานค่าใช้จ่ายที่เกี่ยวข้องกับเงินได้'];
+
+function AmountField({ label, value, onChange, placeholder, hint }) {
+  const err = validateAmount(value);
+  return <label>{label}<input type="number" inputMode="numeric" min="0" value={value} aria-invalid={!!err} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/>{err ? <small className="field-error" role="alert">{err}</small> : hint ? <small className="field-hint">{hint}</small> : null}</label>;
+}
+
+export default function TaxApp({ page = 'home' }: { page?: string }) {
+  const navigate = useNavigate();
   const [mobileNav, setMobileNav] = useState(false);
-  const [userType, setUserType] = useState('salary');
-  const [taxYear, setTaxYear] = useState('2568');
-  const [monthlySalary, setMonthlySalary] = useState('35000');
-  const [bonus, setBonus] = useState('0');
-  const [otherIncome, setOtherIncome] = useState('0');
-  const [chatInput, setChatInput] = useState('');
-  const [messages, setMessages] = useState([
-    { role: 'assistant', text: 'สวัสดีค่ะ ฉันคือ AI Tax Assistant ช่วยอธิบายเรื่องภาษีให้เข้าใจง่ายได้ ลองถามคำถามภาษี หรือเลือกคำถามตัวอย่างด้านล่างได้เลยค่ะ' }
-  ]);
-  const [selectedDeductions, setSelectedDeductions] = useState(['ค่าลดหย่อนส่วนตัว']);
-  const [deductionAmounts, setDeductionAmounts] = useState({ 'ค่าลดหย่อนส่วนตัว': '60000' });
-  const [showDemo, setShowDemo] = useState(true);
+  const [thinking, setThinking] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const { data, update, loadSample, clearAll } = useTaxData();
+  const { taxYear, userType, monthlySalary, bonus, otherIncome, selectedDeductions, deductionAmounts, messages, showDemo, documentChecks, source } = data;
+  const chatInput = data.chatDraft;
+  const setChatInput = v => update({ chatDraft: v }, false);
+  const setTaxYear = v => update({ taxYear: v });
+  const setUserType = v => update({ userType: v });
+  const setMonthlySalary = v => update({ monthlySalary: v });
+  const setBonus = v => update({ bonus: v });
+  const setOtherIncome = v => update({ otherIncome: v });
+  const setShowDemo = v => update({ showDemo: v }, false);
+  const { annualIncome, salaryExpense, deductionTotal, taxableIncome, estimatedTax, hasErrors } = computeSummary(data);
+  const userTypeTitle = userTypes.find(u => u.id === userType)?.title || '';
+  const sourceLabel = source === 'sample' ? 'ข้อมูลตัวอย่าง' : source === 'empty' ? 'ยังไม่มีข้อมูล' : 'ข้อมูลของคุณ (ในเครื่องนี้)';
 
-  const annualIncome = Math.max(0, Number(monthlySalary || 0) * 12 + Number(bonus || 0) + Number(otherIncome || 0));
-  const deductionTotal = useMemo(() => selectedDeductions.reduce((sum, name) => sum + Math.max(0, Number(deductionAmounts[name] || 0)), 0), [selectedDeductions, deductionAmounts]);
-  const salaryExpense = Math.min(100000, annualIncome * 0.5);
-  const taxableIncome = Math.max(0, annualIncome - salaryExpense - deductionTotal);
-  // DEMO ONLY: simplified progressive bands for UI demonstration, not a verified filing calculator.
-  const estimatedTax = Math.round(
-    Math.min(taxableIncome, 150000) * 0 +
-    Math.max(0, Math.min(taxableIncome, 300000) - 150000) * 0.05 +
-    Math.max(0, Math.min(taxableIncome, 500000) - 300000) * 0.10 +
-    Math.max(0, Math.min(taxableIncome, 750000) - 500000) * 0.15 +
-    Math.max(0, Math.min(taxableIncome, 1000000) - 750000) * 0.20 +
-    Math.max(0, Math.min(taxableIncome, 2000000) - 1000000) * 0.25 +
-    Math.max(0, Math.min(taxableIncome, 5000000) - 2000000) * 0.30 +
-    Math.max(0, taxableIncome - 5000000) * 0.35
-  );
-
-  const go = (id) => { setPage(id); setMobileNav(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const go = (id) => { setMobileNav(false); navigate({ to: PATHS[id] || '/' }); window.scrollTo({ top: 0 }); };
   const sendChat = (text = chatInput) => {
     const q = text.trim();
-    if (!q) return;
-    setMessages(prev => [...prev, { role: 'user', text: q }]);
-    setChatInput('');
+    if (!q || thinking) return;
+    if (q.length > 500) { setChatError('คำถามยาวเกินไป (ไม่เกิน 500 ตัวอักษร)'); return; }
+    if (/\d{13}/.test(q.replace(/[\s-]/g, ''))) { setChatError('ดูเหมือนมีเลข 13 หลัก กรุณาอย่าใส่เลขบัตรประชาชนหรือข้อมูลส่วนตัว'); return; }
+    setChatError('');
+    update(d => ({ messages: [...d.messages, { role: 'user', text: q }], chatDraft: '' }), false);
     const lower = q.toLowerCase();
     let answer = 'เพื่อให้ตอบได้ถูกต้อง ขอทราบปีภาษี ประเภทเงินได้ และรายละเอียดที่เกี่ยวข้องเพิ่มเติมค่ะ คำตอบในต้นแบบนี้เป็นข้อมูลตัวอย่าง โปรดตรวจสอบกับกรมสรรพากรก่อนนำไปใช้จริง';
     if (lower.includes('เงินเดือน') || lower.includes('ภาษี')) answer = 'โดยทั่วไป การประเมินภาษีต้องพิจารณารายได้ตลอดปี ค่าใช้จ่าย ค่าลดหย่อน และภาษีหัก ณ ที่จ่ายค่ะ หากคุณกรอกข้อมูลในหน้า “กรอกข้อมูลรายได้” ระบบต้นแบบจะแสดงตัวอย่างการสรุปข้อมูลให้ดูได้ ทั้งนี้คำตอบนี้ยังไม่ได้เชื่อมต่อฐานความรู้ภาษีที่ตรวจสอบแล้ว';
     if (lower.includes('พ่อ') || lower.includes('แม่') || lower.includes('บิดา') || lower.includes('มารดา')) answer = 'การใช้สิทธิลดหย่อนบิดามารดามีเงื่อนไข เช่น อายุ รายได้ของบิดามารดา และการใช้สิทธิของบุตรคนอื่นในปีภาษีนั้น ควรตรวจสอบข้อกำหนดของปีภาษีที่เกี่ยวข้องและเอกสารทางการก่อนสรุปสิทธิค่ะ';
     if (lower.includes('ออนไลน์') || lower.includes('ขายของ')) answer = 'รายได้จากการขายของออนไลน์ต้องพิจารณาลักษณะกิจกรรม รายรับ ต้นทุน และค่าใช้จ่ายจริง เพื่อจำแนกประเภทเงินได้ให้เหมาะสม อย่าเลือกประเภทเงินได้จากชื่อแพลตฟอร์มเพียงอย่างเดียวค่ะ';
-    setTimeout(() => setMessages(prev => [...prev, { role: 'assistant', text: answer }]), 250);
+    answer += ' (คำตอบสำเร็จรูปในโหมดตัวอย่าง)';
+    setThinking(true);
+    setTimeout(() => { update(d => ({ messages: [...d.messages, { role: 'assistant', text: answer }] }), false); setThinking(false); }, 600);
   };
 
   const Sidebar = () => <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -109,7 +111,7 @@ export default function TaxApp() {
     <div className="nav-caption">เมนูหลัก</div>
     <nav>{navItems.map(item => {
       const Icon = item.icon;
-      return <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => go(item.id)}><Icon size={18}/><span>{item.label}</span>{page === item.id && <ChevronRight size={16} className="nav-chevron"/>}</button>;
+      return <Link key={item.id} to={PATHS[item.id]} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => setMobileNav(false)}><Icon size={18}/><span>{item.label}</span>{page === item.id && <ChevronRight size={16} className="nav-chevron"/>}</Link>;
     })}</nav>
     <div className="sidebar-bottom">
       <div className="security-note"><ShieldCheck size={20}/><div><strong>ออกแบบโดยคำนึงถึงความปลอดภัย</strong><small>ต้นแบบนี้ใช้ข้อมูลจำลองเท่านั้น</small></div></div>
