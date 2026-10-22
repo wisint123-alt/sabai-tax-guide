@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import TaxApp from "@/components/TaxApp.jsx";
+import TaxApp from "@/components/TaxApp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
