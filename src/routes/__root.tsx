@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Outlet, Link, createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
-import { TaxProvider } from "@/lib/store";
+import { TaxDataProvider } from "@/lib/tax-data";
 
 function NotFoundComponent() {
   return (
@@ -45,7 +45,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <TaxProvider><Outlet /></TaxProvider>
+      <TaxDataProvider><Outlet /></TaxDataProvider>
     </QueryClientProvider>
   );
 }
