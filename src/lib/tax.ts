@@ -106,7 +106,7 @@ export function computeSummary(d: SummaryInput) {
 
   // ---- Expenses by income type ----
   const typeKey = d.otherIncomeType && OTHER_INCOME_TYPES[d.otherIncomeType] ? d.otherIncomeType : "40_2";
-  const rule = OTHER_INCOME_TYPES[typeKey];
+  const rule = OTHER_INCOME_TYPES[typeKey]!;
   const pool = salaryIncome + (rule.kind === "pool" ? otherIncome : 0);
   let expense = Math.min(DEMO_EXPENSE_CAP, pool * DEMO_EXPENSE_RATE);
   if (otherIncome > 0) {
