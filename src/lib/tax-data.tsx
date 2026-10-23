@@ -12,6 +12,10 @@ export type TaxData = {
   monthlySalary: string;
   bonus: string;
   otherIncome: string;
+  /** Optional (round 1 of tax-engine fix): key of OTHER_INCOME_TYPES in tax.ts. */
+  otherIncomeType?: string;
+  otherIncomeActualCost?: string;
+  withheldTax?: string;
   selectedDeductions: string[];
   deductionAmounts: Record<string, string>;
   documentChecks: string[];
