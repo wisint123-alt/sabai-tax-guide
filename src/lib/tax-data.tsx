@@ -16,6 +16,11 @@ export type TaxData = {
   otherIncomeType?: string;
   otherIncomeActualCost?: string;
   withheldTax?: string;
+  /** Income questionnaire: chosen situations and follow-up answers (see tax-rules.ts). */
+  incomeSituations?: string[];
+  incomeAnswers?: Record<string, string>;
+  /** Deduction eligibility answers: deduction name -> question id -> yes/no/unsure. */
+  deductionEligibility?: Record<string, Record<string, "yes" | "no" | "unsure">>;
   selectedDeductions: string[];
   deductionAmounts: Record<string, string>;
   documentChecks: string[];
