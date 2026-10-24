@@ -3,5 +3,6 @@
 - [ ] Later: connect real AI + database (user said not yet)
 - [x] Prompt 1A: tax-rules.ts
 - [x] Prompt 1B: tax-data.tsx
-- [ ] Remaining prompt parts (1C-9 from uploaded prompt set; part 10 on hold)
+- [x] Prompt 1C: tax.ts
+- [ ] Remaining prompt parts (1D-9 from uploaded prompt set; part 10 on hold)
 - [x] Part 1 code from part1-code.zip (tax.ts, tax-rules.ts, tax-data.tsx, tests)
