@@ -1,3 +1,4 @@
+import type { IncomeSource } from "@/lib/tax-rules";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type ChatMessage = { role: "assistant" | "user"; text: string };
@@ -16,11 +17,10 @@ export type TaxData = {
   otherIncomeType?: string;
   otherIncomeActualCost?: string;
   withheldTax?: string;
-  /** Income questionnaire: chosen situations and follow-up answers (see tax-rules.ts). */
-  incomeSituations?: string[];
-  incomeAnswers?: Record<string, string>;
-  /** Deduction eligibility answers: deduction name -> question id -> yes/no/unsure. */
-  deductionEligibility?: Record<string, Record<string, "yes" | "no" | "unsure">>;
+  /** Income/deduction questionnaires (guided modules). */
+  incomeCategories?: string[];
+  incomeSources?: IncomeSource[];
+  deductionFacts?: Record<string, Record<string, string>>;
   selectedDeductions: string[];
   deductionAmounts: Record<string, string>;
   documentChecks: string[];
@@ -44,6 +44,9 @@ export const sampleData = (): TaxData => ({
   otherIncome: "0",
   selectedDeductions: ["ค่าลดหย่อนส่วนตัว"],
   deductionAmounts: { "ค่าลดหย่อนส่วนตัว": "60000" },
+  incomeCategories: ["40_1"],
+  incomeSources: [],
+  deductionFacts: {},
   documentChecks: [],
   messages: [WELCOME],
   chatDraft: "",
@@ -58,6 +61,9 @@ export const emptyData = (): TaxData => ({
   otherIncome: "",
   selectedDeductions: [],
   deductionAmounts: {},
+  incomeCategories: [],
+  incomeSources: [],
+  deductionFacts: {},
 });
 
 const KEY = "ai-tax-assistant:v1";

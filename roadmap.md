@@ -2,4 +2,5 @@
 - [x] Build 8-page Thai demo tax assistant UI (home, personal, income, deductions, calculator, chat, documents, summary)
 - [ ] Later: connect real AI + database (user said not yet)
 - [x] Prompt 1A: tax-rules.ts
-- [ ] Remaining prompt parts (1B-9 from uploaded prompt set; part 10 on hold)
+- [x] Prompt 1B: tax-data.tsx
+- [ ] Remaining prompt parts (1C-9 from uploaded prompt set; part 10 on hold)
