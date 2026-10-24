@@ -1,34 +1,20 @@
-// Thai personal income tax engine (Sabai Tax Guide).
-// Rules source: Revenue Department, PND.90 instructions for tax year 2568
-// https://www.rd.go.th/fileadmin/tax_pdf/pit/2568/Ins90_241268.pdf
-// Tax year 2569 rules are NOT yet confirmed: results for 2569 are estimates.
+// Thai personal income tax engine (Sabai Tax Guide). Rule values live in ./tax-rules.ts
+// (tax year, source URL, verification status, last reviewed). Brackets/limits are NOT hard-coded here.
+import { BRACKETS_2568, DEDUCTION_ITEMS, OTHER_INCOME_TYPES, evaluateDeduction, getRules, resolveSource, INCOME_CATEGORIES, type IncomeSource } from "./tax-rules";
+
 // RATES_VERIFIED stays false until the numbers are cross-checked with the RD calculator.
 export const RATES_VERIFIED = false;
 export const RULES_TAX_YEAR = "2568";
-
-export const BRACKETS = [
-  { upTo: 150000, rate: 0 },
-  { upTo: 300000, rate: 0.05 },
-  { upTo: 500000, rate: 0.1 },
-  { upTo: 750000, rate: 0.15 },
-  { upTo: 1000000, rate: 0.2 },
-  { upTo: 2000000, rate: 0.25 },
-  { upTo: 5000000, rate: 0.3 },
-  { upTo: Infinity, rate: 0.35 },
-];
-
-// Kept for backward compatibility. 40(1)+40(2): 50% of income, max 100,000 combined.
+export const BRACKETS = BRACKETS_2568;
+export { OTHER_INCOME_TYPES };
 export const DEMO_EXPENSE_RATE = 0.5;
 export const DEMO_EXPENSE_CAP = 100000;
 export const PERSONAL_ALLOWANCE = 60000;
-export const ALT_RATE = 0.005; // method 2: 0.5% of gross 40(2)-(8) income
-export const ALT_MIN_INCOME = 120000; // compare only when 40(2)-(8) income >= this
-export const ALT_IGNORE_AT_OR_BELOW = 5000; // if 0.5% <= this, use method 1
 
-export function progressiveTax(net: number) {
+export function progressiveTax(net: number, brackets = BRACKETS) {
   let prev = 0;
   const rows: { from: number; to: number; rate: number; tax: number }[] = [];
-  for (const b of BRACKETS) {
+  for (const b of brackets) {
     if (net <= prev) break;
     const top = Math.min(net, b.upTo);
     rows.push({ from: prev, to: top, rate: b.rate, tax: (top - prev) * b.rate });
@@ -36,23 +22,6 @@ export function progressiveTax(net: number) {
   }
   return { rows, total: rows.reduce((s, r) => s + r.tax, 0) };
 }
-
-/** How the "other income" field is treated. kind: pool = 50%/100k shared with salary (40(1),(2)),
- *  none = no expense, flat = lump-sum percentage, actual = user enters real cost. */
-export const OTHER_INCOME_TYPES: Record<string, { label: string; kind: "pool" | "none" | "flat" | "actual"; rate?: number }> = {
-  "40_2": { label: "40(2) รับจ้างทั่วไป/ฟรีแลนซ์ (หักเหมา 50% รวมกับเงินเดือนไม่เกิน 100,000)", kind: "pool" },
-  "40_4": { label: "40(4) ดอกเบี้ย/เงินปันผล (หักค่าใช้จ่ายไม่ได้)", kind: "none" },
-  "40_5_building": { label: "40(5) เช่าบ้าน/อาคาร/แพ (เหมา 30%)", kind: "flat", rate: 0.3 },
-  "40_5_farmland": { label: "40(5) เช่าที่ดินเกษตร (เหมา 20%)", kind: "flat", rate: 0.2 },
-  "40_5_land": { label: "40(5) เช่าที่ดินอื่น (เหมา 15%)", kind: "flat", rate: 0.15 },
-  "40_5_vehicle": { label: "40(5) เช่ายานพาหนะ (เหมา 30%)", kind: "flat", rate: 0.3 },
-  "40_5_other": { label: "40(5) เช่าทรัพย์สินอื่น (เหมา 10%)", kind: "flat", rate: 0.1 },
-  "40_6_medical": { label: "40(6) แพทย์/โรคศิลปะ/ประณีตศิลปกรรม (เหมา 60%)", kind: "flat", rate: 0.6 },
-  "40_6_other": { label: "40(6) กฎหมาย/วิศวกรรม/สถาปัตย์/บัญชี (เหมา 30%)", kind: "flat", rate: 0.3 },
-  "40_7": { label: "40(7) รับเหมาจัดหาสัมภาระ (เหมา 60%)", kind: "flat", rate: 0.6 },
-  "40_8_flat60": { label: "40(8) ธุรกิจที่ตารางกำหนดเหมา 60% (เช่น ขายของที่ไม่ได้ผลิต)", kind: "flat", rate: 0.6 },
-  actual: { label: "40(5)-(8) ใช้ค่าใช้จ่ายจริง (กรอกยอดต้นทุนจริง)", kind: "actual" },
-};
 
 export const MAX_AMOUNT = 100_000_000;
 const PLAIN = /^\d+(\.\d{1,2})?$/;
@@ -63,12 +32,11 @@ export function validateAmount(raw: string | undefined | null): string | null {
   const v = String(raw ?? "").trim();
   if (v === "") return null;
   if (/^-\s*\d/.test(v)) return "จำนวนเงินต้องไม่ติดลบ";
-  if (/^\d+(,\d+)*\.\d{3,}$/.test(v) || /^\d+\.\d{3,}$/.test(v)) return "ทศนิยมไม่เกิน 2 ตำแหน่ง";
+  if (/^\d+(,\d+)*\.\d{3,}$/.test(v)) return "ทศนิยมไม่เกิน 2 ตำแหน่ง";
   if (!PLAIN.test(v) && !COMMA.test(v)) return "กรุณากรอกเป็นตัวเลขเท่านั้น";
   if (Number(v.replace(/,/g, "")) > MAX_AMOUNT) return "ตัวเลขสูงเกินไป (ไม่เกิน 100,000,000 บาท)";
   return null;
 }
-
 export function toAmount(raw: string | undefined | null): number {
   if (validateAmount(raw) !== null) return 0;
   const v = String(raw ?? "").trim().replace(/,/g, "");
@@ -76,131 +44,163 @@ export function toAmount(raw: string | undefined | null): number {
 }
 
 export type SummaryInput = {
-  monthlySalary: string;
-  bonus: string;
-  otherIncome: string;
-  selectedDeductions: string[];
-  deductionAmounts: Record<string, string>;
-  // Optional new fields (old saved data without them still works).
-  taxYear?: string;
-  userType?: string;
-  otherIncomeType?: string; // key of OTHER_INCOME_TYPES, default "40_2"
-  otherIncomeActualCost?: string;
-  withheldTax?: string; // total tax already withheld (50 tawi)
+  monthlySalary: string; bonus: string; otherIncome: string;
+  selectedDeductions: string[]; deductionAmounts: Record<string, string>;
+  taxYear?: string; userType?: string;
+  otherIncomeType?: string; otherIncomeActualCost?: string; // legacy single "other income"
+  withheldTax?: string; // tax withheld on 40(1) salary (50 tawi)
+  incomeSources?: IncomeSource[]; // questionnaire sources for 40(2)-(8); when non-empty, otherIncome is ignored
+  deductionFacts?: Record<string, Record<string, string>>; // when defined, eligibility facts are enforced
 };
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+type Item = { gross: number; key: string | null; cost: number; costEmpty: boolean; withheld: number; label: string };
 
 export function computeSummary(d: SummaryInput) {
   const notes: string[] = [];
-  const dedAmt = (n: string) => toAmount(d.deductionAmounts[n]);
+  const R = getRules(d.taxYear);
+  const v = R.v;
+  const val = (id: string) => v[id] ?? 0;
+  const useSources = !!d.incomeSources && d.incomeSources.length > 0;
+
   const fields = [
     d.monthlySalary, d.bonus, d.otherIncome, d.otherIncomeActualCost, d.withheldTax,
     ...d.selectedDeductions.map((n) => d.deductionAmounts[n] ?? ""),
+    ...(useSources ? (d.incomeSources ?? []).flatMap((s) => [s.gross, s.actualCost, s.withheld]) : []),
   ];
-  const hasErrors = fields.some((v) => validateAmount(v) !== null);
+  const hasErrors = fields.some((x) => validateAmount(x) !== null);
 
   const salaryIncome = toAmount(d.monthlySalary) * 12 + toAmount(d.bonus);
-  const otherIncome = toAmount(d.otherIncome);
+
+  // ---- Build income items for 40(2)-(8) ----
+  const items: Item[] = [];
+  const unclassified: string[] = [];
+  if (useSources) {
+    for (const s of d.incomeSources ?? []) {
+      const cat = INCOME_CATEGORIES.find((c) => c.id === s.category);
+      const label = cat ? `${cat.section} ${cat.title}` : s.category;
+      const res = resolveSource(s.category, s.answers);
+      if (res.excluded) { notes.push(`${label}: ไม่นำมารวมคำนวณตามที่คุณเลือก (ระบบยังไม่คำนวณภาษีอัตราคงที่)`); continue; }
+      const ok = res.status === "ok" && !!res.key;
+      if (!ok) unclassified.push(label);
+      items.push({ gross: toAmount(s.gross), key: ok ? res.key : null, cost: toAmount(s.actualCost), costEmpty: String(s.actualCost ?? "").trim() === "", withheld: toAmount(s.withheld), label });
+    }
+  } else {
+    const other = toAmount(d.otherIncome);
+    if (other > 0) {
+      const k = d.otherIncomeType && OTHER_INCOME_TYPES[d.otherIncomeType] ? d.otherIncomeType : "40_2";
+      items.push({ gross: other, key: k, cost: toAmount(d.otherIncomeActualCost), costEmpty: String(d.otherIncomeActualCost ?? "").trim() === "", withheld: 0, label: "รายได้อื่น" });
+      if (!d.otherIncomeType) notes.push("รายได้อื่นถูกนับเป็นเงินได้ 40(2) (หักเหมา 50% ร่วมกับเงินเดือน) หากเป็นเช่า ขายของ หรือวิชาชีพอิสระ ให้เลือกประเภทให้ตรง ตัวเลขจึงจะถูกต้อง");
+    }
+  }
+  if (unclassified.length > 0) notes.push(`รอตรวจสอบ: ยังจัดประเภทรายได้ไม่ครบ (${unclassified.join(", ")}) ระบบนับรายได้แต่ยังไม่หักค่าใช้จ่าย ผลอาจสูงกว่าจริง`);
+
+  const otherIncome = items.reduce((s, i) => s + i.gross, 0);
   const annualIncome = salaryIncome + otherIncome;
 
   // ---- Expenses by income type ----
-  const typeKey = d.otherIncomeType && OTHER_INCOME_TYPES[d.otherIncomeType] ? d.otherIncomeType : "40_2";
-  const rule = OTHER_INCOME_TYPES[typeKey]!;
-  const pool = salaryIncome + (rule.kind === "pool" ? otherIncome : 0);
-  let expense = Math.min(DEMO_EXPENSE_CAP, pool * DEMO_EXPENSE_RATE);
-  if (otherIncome > 0) {
-    if (rule.kind === "flat") expense += otherIncome * (rule.rate ?? 0);
-    if (rule.kind === "actual") {
-      const empty = String(d.otherIncomeActualCost ?? "").trim() === "";
-      const cost = toAmount(d.otherIncomeActualCost);
-      if (empty) notes.push("เลือกใช้ค่าใช้จ่ายจริงแต่ยังไม่ได้กรอกต้นทุน ระบบจึงยังไม่หักค่าใช้จ่ายส่วนนี้");
-      if (cost > otherIncome) notes.push("ค่าใช้จ่ายจริงมากกว่ารายได้ ระบบจำกัดไม่เกินรายได้ กรุณาตรวจสอบ (กฎกรณีขาดทุนยังไม่ยืนยัน)");
-      expense += Math.min(cost, otherIncome);
-    }
-    if (!d.otherIncomeType) {
-      notes.push("รายได้อื่นถูกนับเป็นเงินได้ 40(2) (หักเหมา 50% ร่วมกับเงินเดือน) หากเป็นเช่า ขายของ หรือวิชาชีพอิสระ ให้เลือกประเภทให้ตรง ตัวเลขจึงจะถูกต้อง");
+  const typeOf = (i: Item) => (i.key ? OTHER_INCOME_TYPES[i.key] : undefined);
+  const poolIncome = salaryIncome + items.filter((i) => typeOf(i)?.kind === "pool").reduce((s, i) => s + i.gross, 0);
+  let expense = Math.min(val("pool_cap"), poolIncome * val("pool_rate"));
+  for (const i of items) {
+    const t = typeOf(i);
+    if (!t || i.gross <= 0) continue;
+    if (t.pending) notes.push(`${i.label}: รอตรวจสอบ ยังไม่รองรับการหักค่าใช้จ่ายของประเภทนี้`);
+    if (t.kind === "flat") expense += i.gross * val(t.rateRule ?? "");
+    if (t.kind === "actual") {
+      if (i.costEmpty) notes.push(`${i.label}: เลือกค่าใช้จ่ายจริงแต่ยังไม่ได้กรอกต้นทุน ระบบจึงยังไม่หักค่าใช้จ่ายส่วนนี้`);
+      if (i.cost > i.gross) notes.push(`${i.label}: ค่าใช้จ่ายจริงมากกว่ารายได้ ระบบจำกัดไม่เกินรายได้ กรุณาตรวจสอบ (กฎกรณีขาดทุนยังไม่ยืนยัน)`);
+      expense += Math.min(i.cost, i.gross);
     }
   }
 
-  // ---- Deductions with caps ----
+  // ---- Deductions ----
   const applied: Record<string, number> = {};
-  const cap = (name: string, max: number, why: string) => {
-    const v = dedAmt(name);
-    if (v > max) notes.push(`${name}: ปรับลดเหลือ ${max.toLocaleString("th-TH")} บาท (${why})`);
-    applied[name] = Math.min(v, max);
-  };
+  const deductionStatus: Record<string, "counted" | "pending" | "ineligible"> = {};
+  let pendingPotential = 0;
+  const dedAmt = (n: string) => toAmount(d.deductionAmounts[n]);
   for (const n of d.selectedDeductions) {
-    if (n === "ค่าลดหย่อนส่วนตัว") continue; // always applied automatically below
-    if (n === "คู่สมรสไม่มีเงินได้") cap(n, 60000, "เพดานคู่สมรส");
-    else if (n === "บิดามารดา") cap(n, 120000, "30,000 ต่อคน สูงสุด 4 คน");
-    else if (n === "ประกันชีวิต") cap(n, 100000, "เพดานประกันชีวิต");
-    else if (n === "ประกันสุขภาพ") cap(n, 25000, "เพดานประกันสุขภาพตนเอง (ส่วนของบิดามารดา 15,000 ยังไม่แยกในแอป)");
-    else if (n === "ดอกเบี้ยเงินกู้บ้าน") cap(n, 100000, "เพดานดอกเบี้ยกู้บ้าน");
-    else if (n !== "เงินบริจาค") applied[n] = dedAmt(n);
+    if (n === "ค่าลดหย่อนส่วนตัว") continue; // automatic
+    const item = DEDUCTION_ITEMS.find((x) => x.name === n);
+    let amt = dedAmt(n);
+    if (item?.cap) {
+      const max = val(item.cap);
+      if (amt > max) notes.push(`${n}: ปรับลดเหลือ ${max.toLocaleString("th-TH")} บาท (เกินเพดาน)`);
+      amt = Math.min(amt, max);
+    }
+    let state: "counted" | "pending" | "ineligible" = "counted";
+    if (d.deductionFacts) {
+      const ev = evaluateDeduction(n, d.deductionFacts[n]);
+      state = ev === "eligible" ? "counted" : ev === "ineligible" ? "ineligible" : "pending";
+    }
+    deductionStatus[n] = state;
+    if (state === "pending") { pendingPotential += amt; continue; }
+    if (state === "ineligible") continue;
+    applied[n] = amt;
   }
-  // life + health together max 100,000 (reduce health first)
+  // life + health together
   const life = applied["ประกันชีวิต"] ?? 0;
-  const health = applied["ประกันสุขภาพ"] ?? 0;
-  if (life + health > 100000) {
-    applied["ประกันสุขภาพ"] = Math.max(0, 100000 - life);
-    notes.push("ประกันชีวิตรวมประกันสุขภาพเกิน 100,000 ระบบปรับลดส่วนประกันสุขภาพ");
+  if (life + (applied["ประกันสุขภาพ"] ?? 0) > val("life_health_total")) {
+    applied["ประกันสุขภาพ"] = Math.max(0, val("life_health_total") - life);
+    notes.push("ประกันชีวิตรวมประกันสุขภาพเกินเพดาน ระบบปรับลดส่วนประกันสุขภาพ");
   }
-  // retirement group (RMF/SSF + provident fund) max 500,000 and RMF max 30% of income
-  const rmf = Math.min(applied["กองทุน SSF / RMF"] ?? 0, annualIncome * 0.3);
-  if ((applied["กองทุน SSF / RMF"] ?? 0) > rmf) notes.push("กองทุน SSF / RMF: ปรับลดไม่เกิน 30% ของเงินได้");
+  // retirement group
+  const rmfRaw = applied["กองทุน SSF / RMF"] ?? 0;
+  const rmf = Math.min(rmfRaw, annualIncome * val("rmf_pct"));
+  if (rmfRaw > rmf) notes.push("กองทุน SSF / RMF: ปรับลดไม่เกินสัดส่วนของเงินได้");
   if ("กองทุน SSF / RMF" in applied) applied["กองทุน SSF / RMF"] = rmf;
   const pvd = applied["กองทุนสำรองเลี้ยงชีพ"] ?? 0;
-  if (rmf + pvd > 500000) {
-    applied["กองทุนสำรองเลี้ยงชีพ"] = Math.max(0, 500000 - rmf);
-    notes.push("กองทุนกลุ่มเกษียณรวมกันเกิน 500,000 ระบบปรับลด");
+  if (rmf + pvd > val("retire_total")) {
+    applied["กองทุนสำรองเลี้ยงชีพ"] = Math.max(0, val("retire_total") - rmf);
+    notes.push("กองทุนกลุ่มเกษียณรวมกันเกินเพดาน ระบบปรับลด");
   }
-  const beforeDonation = PERSONAL_ALLOWANCE + Object.values(applied).reduce((s, v) => s + v, 0);
-  if (d.selectedDeductions.includes("เงินบริจาค")) {
-    const base = Math.max(0, annualIncome - expense - beforeDonation);
-    const max = base * 0.1;
-    const v = dedAmt("เงินบริจาค");
-    if (v > max) notes.push("เงินบริจาค: ปรับลดไม่เกิน 10% ของเงินได้หลังหักค่าใช้จ่ายและค่าลดหย่อนอื่น");
-    applied["เงินบริจาค"] = Math.min(v, max);
+  const personal = val("personal");
+  const beforeDonation = personal + Object.entries(applied).filter(([k]) => k !== "เงินบริจาค").reduce((s, [, x]) => s + x, 0);
+  if (d.selectedDeductions.includes("เงินบริจาค") && deductionStatus["เงินบริจาค"] === "counted") {
+    const max = Math.max(0, annualIncome - expense - beforeDonation) * val("donation_pct");
+    const raw = dedAmt("เงินบริจาค");
+    if (raw > max) notes.push("เงินบริจาค: ปรับลดไม่เกิน 10% ของเงินได้หลังหักค่าใช้จ่ายและค่าลดหย่อนอื่น");
+    applied["เงินบริจาค"] = Math.min(raw, max);
+    if (raw > 0) notes.push("เงินบริจาค: ระบบนับตามยอดจริง ยังไม่รองรับการนับ 2 เท่าของบางประเภท (เช่น e-Donation ตามที่คู่มือกำหนด)");
   }
-  const deductionTotal = PERSONAL_ALLOWANCE + Object.values(applied).reduce((s, v) => s + v, 0);
+  const deductionTotal = personal + Object.values(applied).reduce((s, x) => s + x, 0);
 
-  const picked = (n: string) => d.selectedDeductions.includes(n) && dedAmt(n) > 0;
+  const pending = Object.entries(deductionStatus).filter(([, s]) => s === "pending").map(([k]) => k);
+  if (pending.length > 0) notes.push(`รอยืนยันสิทธิ (ยังไม่นับในการคำนวณ): ${pending.join(", ")}`);
+  const picked = (n: string) => d.selectedDeductions.includes(n) && deductionStatus[n] !== "ineligible" && dedAmt(n) > 0;
   if (picked("กองทุน SSF / RMF")) notes.push("SSF: ไม่พบสิทธิซื้อใหม่ในคู่มือปี 2568 ตรวจสอบก่อนใช้สิทธิ");
   if (picked("ค่าใช้จ่ายเพื่อการศึกษา")) notes.push("ค่าใช้จ่ายเพื่อการศึกษา: ไม่พบในคู่มือปี 2568 ตรวจสอบก่อนใช้สิทธิ");
-  if (picked("กองทุนสำรองเลี้ยงชีพ")) notes.push("กองทุนสำรองเลี้ยงชีพ: คำนวณแบบย่อ (ส่วนเกิน 10,000 มีเงื่อนไขเงินได้ยกเว้น) ตรวจกับเอกสารจริง");
-  if (picked("บุตร")) notes.push("บุตร: 30,000 ต่อคน (คนที่ 2 เป็นต้นไปที่เกิดตั้งแต่ปี 2561 ได้เพิ่ม 30,000) ระบบยังไม่ตรวจจำนวนคน");
+  if (picked("กองทุนสำรองเลี้ยงชีพ")) notes.push("กองทุนสำรองเลี้ยงชีพ: คำนวณแบบย่อ ตรวจกับเอกสารจริง");
+  if (picked("บุตร")) notes.push("บุตร: ระบบยังไม่ตรวจจำนวนคน ตรวจยอดตามเงื่อนไขบุตรแต่ละคน");
   if (picked("ประกันสังคม")) notes.push("ประกันสังคม: หักตามที่จ่ายจริงตามกฎหมายประกันสังคม");
 
   // ---- Tax ----
   const taxableIncome = Math.max(0, annualIncome - expense - deductionTotal);
-  const taxByBrackets = progressiveTax(taxableIncome).total;
-  // Method 2 (0.5%): compare when 40(2)-(8) income >= 120,000; skip if result <= 5,000.
-  const altTax = otherIncome >= ALT_MIN_INCOME ? otherIncome * ALT_RATE : 0;
-  const useAlt = altTax > ALT_IGNORE_AT_OR_BELOW && altTax > taxByBrackets;
+  const taxByBrackets = progressiveTax(taxableIncome, R.brackets).total;
+  const altTax = otherIncome >= val("alt_min") ? otherIncome * val("alt_rate") : 0;
+  const useAlt = altTax > val("alt_ignore") && altTax > taxByBrackets;
   if (useAlt) notes.push("ใช้วิธีคำนวณแบบ 0.5% ของเงินได้พึงประเมิน เพราะสูงกว่าวิธีเงินได้สุทธิ");
   const tax = useAlt ? altTax : taxByBrackets;
-  const withheldTax = toAmount(d.withheldTax);
+  const withheldTax = toAmount(d.withheldTax) + items.reduce((s, i) => s + i.withheld, 0);
   const balance = round2(tax - withheldTax); // > 0 pay more, < 0 refund
 
-  if (d.taxYear === "2569") notes.push("ปีภาษี 2569: เป็นประมาณการ ใช้หลักเกณฑ์ปี 2568 เพราะกรมสรรพากรยังไม่ออกคู่มือปี 2569");
-  else if (d.taxYear && d.taxYear !== RULES_TAX_YEAR) notes.push(`กฎที่ใช้คำนวณอ้างอิงปี ${RULES_TAX_YEAR} ไม่ใช่ปี ${d.taxYear}`);
+  const estimateOnly = !R.allVerified;
+  if (R.fallback && d.taxYear) notes.push(`กฎที่ใช้คำนวณอ้างอิงปี ${R.year} ไม่ใช่ปี ${d.taxYear} (รอตรวจสอบ)`);
+  else if (d.taxYear === "2569") notes.push("ปีภาษี 2569: เป็นประมาณการ ใช้หลักเกณฑ์ปี 2568 เพราะกรมสรรพากรยังไม่ออกคู่มือปี 2569 (รอตรวจสอบ)");
 
   return {
-    hasErrors, annualIncome,
+    hasErrors, annualIncome, grossOther: otherIncome, grossSalary: salaryIncome,
     deductionTotal: round2(deductionTotal),
-    salaryExpense: round2(expense), // total expense (name kept for the existing UI)
-    taxableIncome: round2(taxableIncome),
-    estimatedTax: round2(tax),
-    taxByBrackets: round2(taxByBrackets),
-    altTax: round2(altTax),
+    salaryExpense: round2(expense), // total expenses (name kept for the existing UI)
+    taxableIncome: round2(taxableIncome), estimatedTax: round2(tax),
+    taxByBrackets: round2(taxByBrackets), altTax: round2(altTax),
     method: useAlt ? ("alt-0.5%" as const) : ("progressive" as const),
-    withheldTax, balance,
-    estimateOnly: d.taxYear === "2569",
+    withheldTax, balance, estimateOnly, rulesYear: R.year,
+    deductionStatus, pendingDeductionPotential: round2(pendingPotential), unclassifiedIncome: unclassified,
+    needsReview: unclassified.length > 0 || pending.length > 0 || estimateOnly,
     notes,
   };
 }
 
 export const fmt = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
-
 export const RD_URL = "https://www.rd.go.th";

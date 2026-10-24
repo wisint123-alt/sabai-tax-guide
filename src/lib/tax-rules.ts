@@ -7,7 +7,7 @@ export const STATUS_LABEL: Record<Verification, string> = { verified: "ตรว
 
 export type RuleRecord = {
   id: string; taxYear: string; label: string; value: number; unit: "baht" | "ratio";
-  sourceUrl: string; effectiveDate?: string; status: Verification; lastReviewed: string; note?: string | undefined;
+  sourceUrl: string; effectiveDate?: string; status: Verification; lastReviewed: string; note?: string;
 };
 
 export const SRC_2568 = "https://www.rd.go.th/fileadmin/tax_pdf/pit/2568/Ins90_241268.pdf";
@@ -141,7 +141,7 @@ export const INCOME_CATEGORIES: IncomeCategory[] = [
       { value: "other", label: "ผลิตเอง บริการ ร้านอาหาร ขนส่ง หรืออื่นๆ", key: "check_table" }, UNSURE] }, MODE] },
 ];
 
-export type Resolution = { status: "ok" | "ask" | "redirect" | "unsure"; key: string | null; excluded: boolean; message?: string | undefined; redirect?: string | undefined; shown: number };
+export type Resolution = { status: "ok" | "ask" | "redirect" | "unsure"; key: string | null; excluded: boolean; message?: string; redirect?: string; shown: number };
 export function resolveSource(categoryId: string, answers: Record<string, string> = {}): Resolution {
   const cat = INCOME_CATEGORIES.find((c) => c.id === categoryId);
   if (!cat) return { status: "unsure", key: null, excluded: false, message: "ไม่พบหมวดรายได้", shown: 0 };

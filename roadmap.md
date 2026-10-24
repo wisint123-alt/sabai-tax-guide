@@ -4,3 +4,4 @@
 - [x] Prompt 1A: tax-rules.ts
 - [x] Prompt 1B: tax-data.tsx
 - [ ] Remaining prompt parts (1C-9 from uploaded prompt set; part 10 on hold)
+- [x] Part 1 code from part1-code.zip (tax.ts, tax-rules.ts, tax-data.tsx, tests)
