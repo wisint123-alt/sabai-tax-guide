@@ -3,7 +3,8 @@ import "./tax-app.css";
 import React, { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTaxData, WELCOME } from '@/lib/tax-data';
-import { computeSummary, validateAmount } from '@/lib/tax';
+import { computeSummary, validateAmount, toAmount } from '@/lib/tax';
+import { getRules, STATUS_LABEL, INCOME_CATEGORIES, DEDUCTION_GROUPS, DEDUCTION_ITEMS, resolveSource, newSource } from '@/lib/tax-rules';
 
 import {
   Bot, Home, Wallet, Gift, Calculator, MessageCircle, FileText, Settings,
@@ -84,7 +85,8 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const setBonus = v => update({ bonus: v });
   const setOtherIncome = v => update({ otherIncome: v });
   const setShowDemo = v => update({ showDemo: v }, false);
-  const { annualIncome, salaryExpense, deductionTotal, taxableIncome, estimatedTax, hasErrors } = computeSummary(data);
+  const summary = computeSummary(data);
+  const { annualIncome, salaryExpense, deductionTotal, taxableIncome, estimatedTax, hasErrors } = summary;
   const userTypeTitle = userTypes.find(u => u.id === userType)?.title || '';
   const sourceLabel = source === 'sample' ? 'ข้อมูลตัวอย่าง' : source === 'empty' ? 'ยังไม่มีข้อมูล' : 'ข้อมูลของคุณ (ในเครื่องนี้)';
 
