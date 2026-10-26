@@ -3,7 +3,8 @@ import "./tax-app.css";
 import React, { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTaxData, WELCOME } from '@/lib/tax-data';
-import { computeSummary, validateAmount } from '@/lib/tax';
+import { computeSummary, validateAmount, toAmount } from '@/lib/tax';
+import { getRules, STATUS_LABEL, INCOME_CATEGORIES, DEDUCTION_GROUPS, DEDUCTION_ITEMS, resolveSource, newSource } from '@/lib/tax-rules';
 
 import {
   Bot, Home, Wallet, Gift, Calculator, MessageCircle, FileText, Settings,
@@ -84,7 +85,8 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const setBonus = v => update({ bonus: v });
   const setOtherIncome = v => update({ otherIncome: v });
   const setShowDemo = v => update({ showDemo: v }, false);
-  const { annualIncome, salaryExpense, deductionTotal, taxableIncome, estimatedTax, hasErrors } = computeSummary(data);
+  const summary = computeSummary(data);
+  const { annualIncome, salaryExpense, deductionTotal, taxableIncome, estimatedTax, hasErrors } = summary;
   const userTypeTitle = userTypes.find(u => u.id === userType)?.title || '';
   const sourceLabel = source === 'sample' ? 'ข้อมูลตัวอย่าง' : source === 'empty' ? 'ยังไม่มีข้อมูล' : 'ข้อมูลของคุณ (ในเครื่องนี้)';
 
@@ -139,22 +141,80 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   <div className="bottom-tip"><Lightbulb size={22}/><div><strong>เริ่มต้นง่าย ๆ ไม่ต้องรู้เรื่องภาษีมาก่อน</strong><p>ตอบคำถามตามจริง ระบบจะช่วยจัดระเบียบข้อมูลและอธิบายขั้นตอนให้เข้าใจง่ายขึ้น</p></div></div>
   </>;
 
-  const IncomePage = () => <><Header title="กรอกข้อมูลรายได้" subtitle="เริ่มจากข้อมูลพื้นฐาน เพื่อเตรียมสรุปรายได้ในต้นแบบ" icon={Wallet}/><DemoBanner/>
-    <div className="two-column"><div className="panel"><div className="panel-title"><span className="step-number">1</span><div><h3>ข้อมูลรายได้ของคุณ</h3><p>กรอกตัวเลขสมมติหรือข้อมูลทดสอบเท่านั้น</p></div></div>
-      <label>ปีภาษี<select value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569 (ต้องตรวจสอบกฎที่ใช้)</option></select></label>
+  const R = getRules(taxYear);
+  const RuleSourceBox = () => <div className={`notice ${R.allVerified ? '' : 'warning'}`} style={{marginTop:0}}><BookOpenCheck size={20}/><div><strong>กฎภาษีที่ใช้: ปี {R.year} · {R.allVerified ? STATUS_LABEL.verified : STATUS_LABEL.pending}</strong><p>{R.fallback || taxYear !== R.year ? `ยังไม่มีกฎของปี ${taxYear} ในระบบ จึงใช้ของปี ${R.year} และถือว่ารอตรวจสอบ · ` : ''}{taxYear === '2569' ? 'ปี 2569 ยังไม่มีคู่มือทางการ ทุกรายการจึง “รอตรวจสอบ” · ' : ''}แหล่งอ้างอิง: <a href={R.sourceUrl} target="_blank" rel="noreferrer">คู่มือกรมสรรพากร</a> · ตรวจทานล่าสุด {R.lastReviewed} · วันมีผลบังคับ: ไม่ระบุในแหล่งอ้างอิง</p></div></div>;
+
+  const sources = data.incomeSources || [];
+  const cats = data.incomeCategories || [];
+  const setSources = fn => update(d => ({ incomeSources: fn(d.incomeSources || []) }));
+  const patchSource = (id, p) => setSources(list => list.map(s => s.id === id ? { ...s, ...p } : s));
+  const toggleCat = (id, on) => update(d => {
+    const list = d.incomeSources || []; const c = d.incomeCategories || [];
+    if (id === '40_1') return { incomeCategories: on ? [...c, id] : c.filter(x => x !== id) };
+    return { incomeCategories: on ? [...c, id] : c.filter(x => x !== id), incomeSources: on ? (list.some(s => s.category === id) ? list : [...list, newSource(id)]) : list.filter(s => s.category !== id) };
+  });
+  const answer = (s, qid, value, cat) => { const idx = cat.questions.findIndex(q => q.id === qid); const next = {}; cat.questions.slice(0, idx).forEach(q => { if (s.answers[q.id]) next[q.id] = s.answers[q.id]; }); next[qid] = value; patchSource(s.id, { answers: next }); };
+  const moveTo = (s, target) => update(d => ({ incomeCategories: Array.from(new Set([...(d.incomeCategories||[]), target])), incomeSources: (d.incomeSources||[]).map(x => x.id === s.id ? { ...x, category: target, answers: {} } : x) }));
+  const sourceCard = (s) => { const cat = INCOME_CATEGORIES.find(c => c.id === s.category); if (!cat) return null; const res = resolveSource(s.category, s.answers);
+    return <div className="deduction-card" key={s.id} style={{marginTop:12}}><div className="deduction-head"><span className="icon-tile blue"><Wallet size={18}/></span><div><h3>{cat.section} {cat.title}</h3><small>{cat.plain}</small></div></div>
+      {cat.questions.slice(0, Math.max(1, res.shown)).map(q => <div key={q.id} className="q-block"><strong>{q.text}</strong><div className="q-options">{q.options.map(o => <button type="button" key={o.value} className={s.answers[q.id] === o.value ? 'on' : ''} aria-pressed={s.answers[q.id] === o.value} onClick={() => answer(s, q.id, o.value, cat)}>{o.label}</button>)}</div></div>)}
+      {res.status === 'ask' && <small className="field-hint">ตอบคำถามด้านบนก่อน ระบบจะไม่เดาประเภทเงินได้แทนคุณ</small>}
+      {res.status === 'redirect' && <div className="notice warning"><CircleHelp size={18}/><div><strong>อาจไม่ใช่หมวดนี้</strong><p>{res.message}</p>{res.redirect && <button className="text-button" onClick={() => moveTo(s, res.redirect)}>ย้ายไปหมวดที่แนะนำ <ChevronRight size={14}/></button>}</div></div>}
+      {res.status === 'unsure' && <div className="notice warning"><CircleHelp size={18}/><div><strong>{STATUS_LABEL.pending}</strong><p>{res.message || 'ยังจัดประเภทไม่ได้ ระบบจะนับรายได้โดยยังไม่หักค่าใช้จ่าย'}</p></div></div>}
+      {res.status === 'ok' && <small className="field-hint"><CheckCircle2 size={12}/> จัดประเภทได้แล้ว{res.excluded ? ' · รายการนี้จะไม่นำมารวมคำนวณ' : ''}</small>}
+      <div className="money-split">
+        {AmountField({ label: 'เงินได้พึงประเมิน (ก่อนหักใด ๆ) บาท/ปี', value: s.gross, onChange: v => patchSource(s.id, { gross: v }), placeholder: '0', hint: 'ยอดรวมที่ได้รับทั้งปี ตัวเลขสมมติ' })}
+        {res.key === 'actual' && AmountField({ label: 'ค่าใช้จ่ายจริง (บาท/ปี)', value: s.actualCost, onChange: v => patchSource(s.id, { actualCost: v }), placeholder: '0', hint: 'ต้นทุนที่มีหลักฐาน' })}
+        {AmountField({ label: 'ภาษีหัก ณ ที่จ่าย (บาท/ปี)', value: s.withheld, onChange: v => patchSource(s.id, { withheld: v }), placeholder: '0', hint: 'ดูจากหนังสือรับรอง 50 ทวิ ถ้ามี' })}
+      </div>
+      <div className="form-actions" style={{marginTop:6}}><button className="text-button" onClick={() => setSources(l => [...l, newSource(s.category)])}>+ เพิ่มอีกรายการในหมวดนี้</button><button className="text-button" onClick={() => setSources(l => l.filter(x => x.id !== s.id))}>ลบรายการนี้</button></div>
+    </div>; };
+
+  const IncomePage = () => <><Header title="กรอกข้อมูลรายได้" subtitle="ตอบคำถามทีละขั้นเพื่อจัดประเภทเงินได้ตามมาตรา 40(1)–40(8)" icon={Wallet}/><DemoBanner/>
+    <div className="two-column"><div className="panel"><div className="panel-title"><span className="step-number">1</span><div><h3>ปีภาษีและประเภทผู้ใช้</h3><p>กรอกตัวเลขสมมติหรือข้อมูลทดสอบเท่านั้น</p></div></div>
+      <label>ปีภาษี<select value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569 (รอตรวจสอบ)</option></select></label>
       <label>ประเภทผู้ใช้งาน<select value={userType} onChange={e=>setUserType(e.target.value)}>{userTypes.map(u=><option value={u.id} key={u.id}>{u.title}</option>)}</select></label>
-      {AmountField({ label: 'รายได้ต่อเดือน (บาท)', value: monthlySalary, onChange: setMonthlySalary, placeholder: 'เช่น 35000', hint: 'เงินเดือนก่อนหักภาษีและประกันสังคม' })}
-      {AmountField({ label: 'โบนัสรวมทั้งปี (บาท)', value: bonus, onChange: setBonus, placeholder: '0', hint: 'ไม่มีให้เว้นว่างหรือใส่ 0' })}
-      {AmountField({ label: 'รายได้อื่นทั้งปี (บาท)', value: otherIncome, onChange: setOtherIncome, placeholder: '0', hint: 'ใช้ตัวเลขสมมติเท่านั้น' })}
+      {RuleSourceBox()}
+      <div className="panel-title" style={{marginTop:18}}><span className="step-number">2</span><div><h3>คุณมีรายได้แบบไหนบ้าง?</h3><p>เลือกได้มากกว่าหนึ่งข้อ ถ้าไม่แน่ใจให้เลือกข้อที่ใกล้ที่สุด แล้วตอบคำถามต่อ</p></div></div>
+      {INCOME_CATEGORIES.map(c => { const on = c.id === '40_1' ? (cats.includes('40_1') || toAmount(monthlySalary) > 0 || toAmount(bonus) > 0) : cats.includes(c.id); return <label key={c.id} className="check-label cat-row"><input type="checkbox" checked={on} onChange={e => toggleCat(c.id, e.target.checked)}/><span><strong>{c.section} {c.title}</strong><small>{c.plain} · ตัวอย่าง: {c.examples}</small></span></label>; })}
+      {(cats.includes('40_1') || toAmount(monthlySalary) > 0 || toAmount(bonus) > 0) && <div className="deduction-card" style={{marginTop:12}}><div className="deduction-head"><span className="icon-tile blue"><BriefcaseBusiness size={18}/></span><div><h3>40(1) เงินเดือน ค่าจ้างประจำ</h3><small>ค่าใช้จ่ายหักเหมาตามกฎของปีภาษี (ระบบคำนวณให้)</small></div></div><div className="money-split">
+        {AmountField({ label: 'เงินเดือน (บาท/เดือน)', value: monthlySalary, onChange: setMonthlySalary, placeholder: 'เช่น 35000', hint: 'ก่อนหักภาษีและประกันสังคม' })}
+        {AmountField({ label: 'โบนัสรวมทั้งปี (บาท)', value: bonus, onChange: setBonus, placeholder: '0', hint: 'ไม่มีให้เว้นว่าง' })}
+        {AmountField({ label: 'ภาษีหัก ณ ที่จ่ายจากเงินเดือน (บาท/ปี)', value: data.withheldTax || '', onChange: v => update({ withheldTax: v }), placeholder: '0', hint: 'ดูจาก 50 ทวิ' })}
+      </div></div>}
+      {sources.map(sourceCard)}
+      {sources.length === 0 && toAmount(otherIncome) > 0 && AmountField({ label: 'รายได้อื่นทั้งปี (ข้อมูลเดิม ยังไม่ได้จัดประเภท)', value: otherIncome, onChange: setOtherIncome, placeholder: '0', hint: 'แนะนำให้เลือกหมวดด้านบนแทน' })}
       <div className="form-actions"><button className="secondary-button" onClick={()=>go('home')}><ChevronLeft size={16}/> ย้อนกลับ</button><button className="primary-button" onClick={()=>go('deductions')}>ต่อไป: ค่าลดหย่อน <ArrowRight size={16}/></button></div>
-    </div><div className="panel soft-panel"><div className="mini-robot"><Robot/></div><h3>ทำไมต้องกรอกข้อมูลนี้?</h3><p>รายได้ทั้งปีเป็นจุดเริ่มต้นของการประเมินภาษี ระบบจริงควรพิจารณาประเภทเงินได้ ค่าใช้จ่าย ค่าลดหย่อน และภาษีหัก ณ ที่จ่ายตามกฎของปีภาษี</p><div className="summary-mini"><span>รายได้ต่อปีจากข้อมูลที่กรอก</span><strong>฿ {money(annualIncome)}</strong><small>เป็นยอดเบื้องต้น ยังไม่ใช่เงินได้สุทธิเพื่อเสียภาษี</small></div></div></div>
+    </div><div className="panel soft-panel"><div className="mini-robot"><Robot/></div><h3>แยกให้ชัด 3 อย่าง</h3><p><strong>เงินได้พึงประเมิน</strong> = เงินที่ได้รับทั้งหมดก่อนหักอะไร · <strong>ค่าใช้จ่าย</strong> = ส่วนที่กฎให้หักตามประเภทเงินได้ (เหมาหรือตามจริง) · <strong>ภาษีหัก ณ ที่จ่าย</strong> = ภาษีที่ผู้จ่ายหักไว้แล้ว นำไปเครดิตตอนยื่นแบบ</p>
+      <div className="summary-mini"><span>เงินได้พึงประเมินรวม</span><strong>฿ {money(annualIncome)}</strong><small>ค่าใช้จ่ายที่หักได้ (ประมาณ) ฿ {money(salaryExpense)} · ภาษีหัก ณ ที่จ่าย ฿ {money(summary.withheldTax)}</small></div>
+      {summary.unclassifiedIncome.length > 0 && <div className="notice warning"><CircleHelp size={18}/><div><strong>{STATUS_LABEL.pending}</strong><p>ยังจัดประเภทไม่ครบ: {summary.unclassifiedIncome.join(', ')}</p></div></div>}
+    </div></div>
   </>;
 
-  const DeductionsPage = () => <><Header title="ตรวจสอบค่าลดหย่อนภาษี" subtitle="เลือกหัวข้อที่ต้องการตรวจสอบ แล้วใส่ยอดตัวอย่างเพื่อดูการสรุป" icon={Gift}/><DemoBanner/>
-    <div className="notice"><ShieldCheck size={20}/><div><strong>ตรวจสอบเงื่อนไขก่อนใช้สิทธิ</strong><p>รายการและวงเงินในต้นแบบนี้เป็นตัวอย่าง ต้องตรวจสอบกฎหมายและหลักฐานตามปีภาษีก่อนใช้งานจริง</p></div></div>
-    {selectedDeductions.length===0 && <div className="notice"><CircleHelp size={20}/><div><strong>ยังไม่ได้เลือกค่าลดหย่อน</strong><p>ติ๊กหัวข้อที่เกี่ยวข้องกับคุณ แล้วใส่ยอดเงิน ช่องจำนวนเงินจะใช้ได้เมื่อติ๊กเลือกแล้ว</p></div></div>}
-    <div className="deduction-grid">{deductionGroups.map(group=>{const Icon=group.icon;return <div className="deduction-card" key={group.title}><div className="deduction-head"><span className={`icon-tile ${group.tint}`}><Icon size={20}/></span><div><h3>{group.title}</h3><small>เลือกเพื่อลองจัดรายการ · ยังไม่ตรวจเพดานวงเงิน</small></div></div>{group.items.map(item=>{const on=selectedDeductions.includes(item.name);const val=deductionAmounts[item.name] ?? '';const err=on?validateAmount(val):null;return <div key={item.name}><div className="deduction-row"><label className="check-label"><input type="checkbox" checked={on} onChange={e=>{const c=e.target.checked;update(d=>({selectedDeductions:c?[...d.selectedDeductions,item.name]:d.selectedDeductions.filter(n=>n!==item.name)}));}}/><span>{item.name}</span></label><input className="amount-input" aria-label={`จำนวนเงิน ${item.name} (บาท)`} aria-invalid={!!err} disabled={!on} type="number" inputMode="numeric" min="0" placeholder="0" value={val} onChange={e=>{const v=e.target.value;update(d=>({deductionAmounts:{...d.deductionAmounts,[item.name]:v}}));}}/></div>{err && <small className="field-error" role="alert">{err}</small>}</div>})}<button className="text-button" onClick={()=>{update({chatDraft:`ช่วยอธิบายเงื่อนไขค่าลดหย่อนหมวด "${group.title}"`},false); go('chat');}}>ถาม AI เกี่ยวกับสิทธินี้ <ChevronRight size={15}/></button></div>})}</div>
-    <div className="sticky-summary"><div><small>ยอดที่เลือกไว้ในต้นแบบ</small><strong>฿ {money(deductionTotal)}</strong></div><button className="primary-button" onClick={()=>go('calculator')}>ดูตัวอย่างคำนวณ <ArrowRight size={16}/></button></div>
+  const FACT_OPTS = [['yes','ใช่'],['no','ไม่ใช่'],['unsure','ไม่แน่ใจ']];
+  const facts = data.deductionFacts || {};
+  const setFact = (name, fid, v) => update(d => ({ deductionFacts: { ...(d.deductionFacts||{}), [name]: { ...((d.deductionFacts||{})[name]||{}), [fid]: v } } }));
+  const STATE_LABEL = { counted: ['นับในการคำนวณ', ''], pending: ['ยังไม่นับ · รอยืนยันเงื่อนไข', 'warn'], ineligible: ['ไม่นับ · ไม่เข้าเงื่อนไข', 'bad'] };
+  const st = (s) => R.allVerified ? s : 'pending';
+  const DeductionsPage = () => <><Header title="ตรวจสอบค่าลดหย่อนภาษี" subtitle={`จัดตามหมวด สำหรับปีภาษี ${taxYear}`} icon={Gift}/><DemoBanner/>
+    <div className="notice"><ShieldCheck size={20}/><div><strong>เลือกแล้ว ≠ ได้สิทธิ</strong><p>การติ๊กเลือกไม่ได้แปลว่าใช้สิทธิได้ ระบบจะนับยอดเมื่อคุณตอบ “ใช่” ครบทุกเงื่อนไขเท่านั้น ถ้ามีข้อใด “ไม่แน่ใจ” จะยังไม่นับ</p></div></div>
+    {RuleSourceBox()}
+    {DEDUCTION_GROUPS.map(g => { const items = DEDUCTION_ITEMS.filter(i => i.group === g.id); if (!items.length) return null; return <div key={g.id} style={{marginTop:18}}><div className="section-title" style={{marginTop:0}}><div><h2>{g.title}</h2></div></div><div className="deduction-grid">
+      {items.map(item => { const on = item.auto || selectedDeductions.includes(item.name); const val = deductionAmounts[item.name] ?? ''; const err = on && !item.auto ? validateAmount(val) : null; const state = item.auto ? 'counted' : summary.deductionStatus[item.name];
+        return <div className="deduction-card" key={item.name}>
+          <div className="deduction-row"><label className="check-label"><input type="checkbox" checked={on} disabled={item.auto} onChange={e=>{const c=e.target.checked;update(d=>({selectedDeductions:c?[...d.selectedDeductions,item.name]:d.selectedDeductions.filter(n=>n!==item.name)}));}}/><span><strong>{item.name}</strong></span></label>{!item.auto && <input className="amount-input" aria-label={`จำนวนเงิน ${item.name} (บาท)`} aria-invalid={!!err} disabled={!on} type="number" inputMode="numeric" min="0" placeholder="0" value={val} onChange={e=>{const v=e.target.value;update(d=>({deductionAmounts:{...d.deductionAmounts,[item.name]:v}}));}}/>}</div>
+          {err && <small className="field-error" role="alert">{err}</small>}
+          <small className="field-hint">{item.plain}</small>
+          <small className="field-hint">วงเงิน: {item.limitText} <span className={`rule-badge ${st(item.limitStatus)}`}>{STATUS_LABEL[st(item.limitStatus)]}</span></small>
+          {!item.auto && <small className="field-hint">เงื่อนไข: <span className={`rule-badge ${st(item.conditionsStatus)}`}>{STATUS_LABEL[st(item.conditionsStatus)]}</span></small>}
+          {on && !item.auto && <>
+            {item.facts.map(fq => <div key={fq.id} className="q-block"><strong>{fq.text}</strong><div className="q-options">{FACT_OPTS.map(([v,l]) => <button type="button" key={v} className={facts[item.name]?.[fq.id] === v ? 'on' : ''} aria-pressed={facts[item.name]?.[fq.id] === v} onClick={() => setFact(item.name, fq.id, v)}>{l}</button>)}</div></div>)}
+            {state && <span className={`state-chip ${STATE_LABEL[state][1]}`}>{STATE_LABEL[state][0]}</span>}
+            <div className="q-block"><strong>หลักฐาน/ข้อมูลที่ควรตรวจ</strong><ul className="evidence-list">{item.evidence.map(e => <li key={e}>{e}</li>)}</ul><small className="field-hint">ไม่ต้องอัปโหลดเอกสารในต้นแบบนี้</small></div>
+          </>}
+        </div>; })}
+    </div></div>; })}
+    <div className="sticky-summary"><div><small>ค่าลดหย่อนที่นับแล้ว · รอยืนยันอีก ฿ {money(summary.pendingDeductionPotential)}</small><strong>฿ {money(deductionTotal)}</strong></div><button className="primary-button" onClick={()=>go('calculator')}>ดูตัวอย่างคำนวณ <ArrowRight size={16}/></button></div>
   </>;
 
   const CalcBlocked = () => <><Header title="คำนวณภาษี" subtitle="ดูตัวอย่างวิธีสรุปรายได้ ค่าใช้จ่าย และค่าลดหย่อน" icon={Calculator}/><DemoBanner/><div className="panel empty-state"><span className="icon-tile blue"><Calculator size={22}/></span>{hasErrors ? <><h3>มีข้อมูลที่กรอกไม่ถูกต้อง</h3><p>กรุณาแก้ไขช่องที่มีข้อความสีแดงในหน้ารายได้หรือค่าลดหย่อนก่อน แล้วระบบจะแสดงตัวอย่างการคำนวณ</p><div className="form-actions" style={{justifyContent:'center'}}><button className="secondary-button" onClick={()=>go('income')}>ตรวจหน้ารายได้</button><button className="primary-button" onClick={()=>go('deductions')}>ตรวจหน้าค่าลดหย่อน</button></div></> : <><h3>ยังไม่มีข้อมูลรายได้</h3><p>กรอกรายได้ก่อน เพื่อดูตัวอย่างการคำนวณทีละขั้น</p><button className="primary-button" onClick={()=>go('income')}>ไปกรอกข้อมูลรายได้ <ArrowRight size={16}/></button></>}</div></>;
