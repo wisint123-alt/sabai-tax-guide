@@ -35,6 +35,6 @@ describe("input validation", () => {
   it.each(["abc", "1e5", "0x10", "-5", "1000.555", "100000001", "1,00"])("rejects %s", (v) => expect(validateAmount(v)).not.toBeNull());
   it.each(["", "0", "1000", "1,000", "1,234,567.50", "12.5"])("accepts %s", (v) => expect(validateAmount(v)).toBeNull());
   it("toAmount parses commas", () => expect(toAmount("1,000")).toBe(1000));
-  it("V12 old data without new fields still works", () => expect(computeSummary({ monthlySalary: "35000", bonus: "0", otherIncome: "0", selectedDeductions: [], deductionAmounts: {} }).estimatedTax).toBe(5500));
+  it("V12 missing tax year is blocked, not silently computed", () => { const r = computeSummary({ monthlySalary: "35000", bonus: "0", otherIncome: "0", selectedDeductions: [], deductionAmounts: {} }); expect(r.yearBlocked).toBe(true); expect(r.estimatedTax).toBe(0); });
   it("V2 empty vs explicit zero both give zero income", () => expect(run({ monthlySalary: "0" }).annualIncome).toBe(0));
 });

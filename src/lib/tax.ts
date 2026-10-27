@@ -1,6 +1,6 @@
 // Thai personal income tax engine (Sabai Tax Guide). Rule values live in ./tax-rules.ts
 // (tax year, source URL, verification status, last reviewed). Brackets/limits are NOT hard-coded here.
-import { BRACKETS_2568, DEDUCTION_ITEMS, OTHER_INCOME_TYPES, evaluateDeduction, getRules, resolveSource, INCOME_CATEGORIES, type IncomeSource } from "./tax-rules";
+import { RULESETS, BRACKETS_2568, DEDUCTION_ITEMS, OTHER_INCOME_TYPES, evaluateDeduction, getRules, resolveSource, INCOME_CATEGORIES, type IncomeSource } from "./tax-rules";
 
 // RATES_VERIFIED stays false until the numbers are cross-checked with the RD calculator.
 export const RATES_VERIFIED = false;
@@ -56,7 +56,18 @@ export type SummaryInput = {
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 type Item = { gross: number; key: string | null; cost: number; costEmpty: boolean; withheld: number; label: string };
 
+/** True only when the caller explicitly selected a year that has its own ruleset. */
+export function isSupportedYear(y?: string) { return !!y && Object.prototype.hasOwnProperty.call(RULESETS, y); }
+
 export function computeSummary(d: SummaryInput) {
+  const r = computeCore(d);
+  if (isSupportedYear(d.taxYear)) return { ...r, yearBlocked: false };
+  // Never silently apply another year's rules: zero the estimate and block.
+  return { ...r, yearBlocked: true, estimatedTax: 0, taxByBrackets: 0, altTax: 0, balance: 0, taxableIncome: 0, bracketRows: [], needsReview: true,
+    notes: [d.taxYear ? `ยังไม่มีกฎภาษีของปี ${d.taxYear} ในระบบ จึงไม่คำนวณ` : "กรุณาเลือกปีภาษีก่อน ระบบจึงจะคำนวณ"] };
+}
+
+function computeCore(d: SummaryInput) {
   const notes: string[] = [];
   const R = getRules(d.taxYear);
   const v = R.v;
@@ -176,7 +187,8 @@ export function computeSummary(d: SummaryInput) {
 
   // ---- Tax ----
   const taxableIncome = Math.max(0, annualIncome - expense - deductionTotal);
-  const taxByBrackets = progressiveTax(taxableIncome, R.brackets).total;
+  const prog = progressiveTax(taxableIncome, R.brackets);
+  const taxByBrackets = prog.total;
   const altTax = otherIncome >= val("alt_min") ? otherIncome * val("alt_rate") : 0;
   const useAlt = altTax > val("alt_ignore") && altTax > taxByBrackets;
   if (useAlt) notes.push("ใช้วิธีคำนวณแบบ 0.5% ของเงินได้พึงประเมิน เพราะสูงกว่าวิธีเงินได้สุทธิ");
@@ -195,6 +207,7 @@ export function computeSummary(d: SummaryInput) {
     taxableIncome: round2(taxableIncome), estimatedTax: round2(tax),
     taxByBrackets: round2(taxByBrackets), altTax: round2(altTax),
     method: useAlt ? ("alt-0.5%" as const) : ("progressive" as const),
+    bracketRows: prog.rows.map((x) => ({ ...x, tax: round2(x.tax) })),
     withheldTax, balance, estimateOnly, rulesYear: R.year,
     deductionStatus, pendingDeductionPotential: round2(pendingPotential), unclassifiedIncome: unclassified,
     needsReview: unclassified.length > 0 || pending.length > 0 || estimateOnly,
