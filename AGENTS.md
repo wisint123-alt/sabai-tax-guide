@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- AI (Lovable AI Gateway) may only reword numbers already computed by src/lib/tax.ts; it never calculates tax. Why: tax results must stay deterministic and testable.

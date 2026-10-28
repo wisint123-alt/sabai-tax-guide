@@ -3,6 +3,8 @@ import "./tax-app.css";
 import React, { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTaxData, WELCOME } from '@/lib/tax-data';
+import { useServerFn } from '@tanstack/react-start';
+import { explainStep } from '@/lib/explain.functions';
 import { computeSummary, validateAmount, toAmount } from '@/lib/tax';
 import { getRules, STATUS_LABEL, INCOME_CATEGORIES, DEDUCTION_GROUPS, DEDUCTION_ITEMS, resolveSource, newSource } from '@/lib/tax-rules';
 
@@ -229,16 +231,16 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
       <div className="calculation-row"><span>หักค่าใช้จ่ายตามประเภทเงินได้</span><strong>− ฿ {money(salaryExpense)}</strong></div>
       <div className="calculation-row"><span>หักค่าลดหย่อน (รวมส่วนตัว)</span><strong>− ฿ {money(deductionTotal)}</strong></div>
       {summary.pendingDeductionPotential > 0 && <div className="calculation-row"><span>ค่าลดหย่อนรอยืนยันสิทธิ (ยังไม่นับ)</span><strong>฿ {money(summary.pendingDeductionPotential)}</strong></div>}
-      <div className="calculation-row total"><span>เงินได้สุทธิ</span><strong>฿ {money(taxableIncome)}</strong></div></div>
+      <div className="calculation-row total"><span>เงินได้สุทธิ</span><strong>฿ {money(taxableIncome)}</strong></div><ExplainBox step={1} title="จากเงินได้ถึงเงินได้สุทธิ" lines={[`เงินได้ 40(1): ${money(summary.grossSalary)} บาท`,`เงินได้ 40(2)-40(8): ${money(summary.grossOther)} บาท`,`รวมเงินได้พึงประเมิน: ${money(annualIncome)} บาท`,`หักค่าใช้จ่าย: ${money(salaryExpense)} บาท`,`หักค่าลดหย่อนรวมส่วนตัว: ${money(deductionTotal)} บาท`,`ค่าลดหย่อนรอยืนยัน (ไม่นับ): ${money(summary.pendingDeductionPotential)} บาท`,`เงินได้สุทธิ: ${money(taxableIncome)} บาท`]}/></div>
     <div className="panel"><div className="panel-title"><span className="step-number">2</span><div><h3>ภาษีตามขั้นบันได</h3><p>คำนวณทีละขั้นจากเงินได้สุทธิ</p></div></div>
       {summary.bracketRows.length === 0 ? <p className="small-note">เงินได้สุทธิเป็น 0 จึงไม่มีภาษีตามขั้นบันได</p> : summary.bracketRows.map((b,i)=><div className="calculation-row" key={i}><span>฿ {money(b.from)} – {money(b.to)} × {Math.round(b.rate*100)}%</span><strong>฿ {money(b.tax)}</strong></div>)}
       <div className="calculation-row total"><span>รวมภาษีขั้นบันได</span><strong>฿ {money(summary.taxByBrackets)}</strong></div>
       {summary.altTax > 0 && <div className="calculation-row"><span>วิธี 0.5% ของเงินได้ประเภทอื่น (เทียบ)</span><strong>฿ {money(summary.altTax)}</strong></div>}
-      <div className="calculation-row"><span>วิธีที่ใช้</span><strong>{summary.method === 'alt-0.5%' ? 'วิธี 0.5%' : 'ขั้นบันได'}</strong></div></div>
+      <div className="calculation-row"><span>วิธีที่ใช้</span><strong>{summary.method === 'alt-0.5%' ? 'วิธี 0.5%' : 'ขั้นบันได'}</strong></div><ExplainBox step={2} title="ภาษีตามขั้นบันได" lines={[`เงินได้สุทธิ: ${money(taxableIncome)} บาท`,...summary.bracketRows.map(x=>`ช่วง ${money(x.from)}-${money(x.to)} อัตรา ${Math.round(x.rate*100)}% ภาษี ${money(x.tax)} บาท`),`รวมภาษีขั้นบันได: ${money(summary.taxByBrackets)} บาท`,`วิธี 0.5% (เทียบ): ${money(summary.altTax)} บาท`,`วิธีที่ใช้: ${summary.method==='alt-0.5%'?'วิธี 0.5%':'ขั้นบันได'}`]}/></div>
     <div className="panel"><div className="panel-title"><span className="step-number">3</span><div><h3>หักภาษีที่ถูกหักไว้แล้ว</h3><p>เครดิตภาษีอื่น ๆ ยังไม่รองรับ</p></div></div>
       <div className="calculation-row"><span>ภาษีที่คำนวณได้</span><strong>฿ {money(estimatedTax)}</strong></div>
       <div className="calculation-row"><span>หักภาษีหัก ณ ที่จ่าย</span><strong>− ฿ {money(summary.withheldTax)}</strong></div>
-      <div className="calculation-row total"><span>{summary.balance < 0 ? 'ยอดที่อาจได้คืน' : 'ยอดที่ต้องชำระเพิ่ม'}</span><strong>฿ {money(Math.abs(summary.balance))}</strong></div>
+      <div className="calculation-row total"><span>{summary.balance < 0 ? 'ยอดที่อาจได้คืน' : 'ยอดที่ต้องชำระเพิ่ม'}</span><strong>฿ {money(Math.abs(summary.balance))}</strong></div><ExplainBox step={3} title="หักภาษีที่ถูกหักไว้แล้ว" lines={[`ภาษีที่คำนวณได้: ${money(estimatedTax)} บาท`,`ภาษีหัก ณ ที่จ่าย: ${money(summary.withheldTax)} บาท`,`${summary.balance<0?'ยอดที่อาจได้คืน':'ยอดที่ต้องชำระเพิ่ม'}: ${money(Math.abs(summary.balance))} บาท`,...summary.notes.map(n=>`ข้อสังเกต: ${n}`)]}/>
       {summary.notes.length > 0 && <div className="notice warning"><CircleHelp size={20}/><div><strong>ข้อสังเกตจากระบบ</strong>{summary.notes.map((n,i)=><p key={i}>• {n}</p>)}</div></div>}
       <div className="form-actions"><button className="secondary-button" onClick={()=>go('income')}><ChevronLeft size={16}/> แก้ไขรายได้</button><button className="primary-button" onClick={()=>go('reports')}>ดูรายการเอกสาร <ArrowRight size={16}/></button></div></div>
   </>;
@@ -267,3 +269,25 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   </div>;
 }
 
+
+function ExplainBox({ step, title, lines }) {
+  const run = useServerFn(explainStep);
+  const [text, setText] = useState('');
+  const [state, setState] = useState('idle');
+  const key = lines.join('|');
+  const [forKey, setForKey] = useState('');
+  const ask = async () => {
+    setState('loading');
+    try { const r = await run({ data: { step, title, lines } }); setText(r.text); setState(r.ok ? 'done' : 'error'); setForKey(key); }
+    catch { setText('ยังสร้างคำอธิบายไม่ได้ ลองใหม่อีกครั้ง'); setState('error'); }
+  };
+  const stale = state === 'done' && forKey !== key;
+  return <div className="notice" style={{marginTop:12}}><Bot size={20}/><div style={{flex:1}}>
+    <strong>คำอธิบายจาก AI (ขั้นที่ {step})</strong>
+    <p className="small-note">AI อธิบายจากตัวเลขในหน้านี้เท่านั้น ไม่ได้คำนวณภาษี · ตัวอย่างเพื่อทดลองระบบ — ยังไม่ยืนยันความถูกต้องทางภาษี</p>
+    {state === 'loading' && <p>กำลังเขียนคำอธิบาย…</p>}
+    {(state === 'done' || state === 'error') && <p role={state==='error'?'alert':undefined} style={{whiteSpace:'pre-wrap'}}>{text}</p>}
+    {stale && <p className="small-note">ตัวเลขเปลี่ยนแล้ว กดอธิบายใหม่</p>}
+    <button type="button" className="secondary-button" disabled={state==='loading'} onClick={ask}>{state==='idle'?'อธิบายขั้นนี้':'อธิบายใหม่'}</button>
+  </div></div>;
+}
