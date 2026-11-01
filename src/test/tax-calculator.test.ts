@@ -8,8 +8,8 @@ const base = { monthlySalary: "", bonus: "", otherIncome: "", selectedDeductions
 const run = (o: Record<string, unknown>) => computeSummary({ ...base, ...o } as never);
 
 describe("tax year must be explicit", () => {
-  it("unknown year 2567 is blocked", () => { const r = run({ monthlySalary: "35000", taxYear: "2567" }); expect(r.yearBlocked).toBe(true); expect(r.estimatedTax).toBe(0); });
-  it("empty year is blocked", () => expect(run({ monthlySalary: "35000", taxYear: "" }).yearBlocked).toBe(true));
+  it("unknown year 2567 is blocked", () => { const r = run({ monthlySalary: "420000", taxYear: "2567" }); expect(r.yearBlocked).toBe(true); expect(r.estimatedTax).toBe(0); });
+  it("empty year is blocked", () => expect(run({ monthlySalary: "420000", taxYear: "" }).yearBlocked).toBe(true));
 });
 
 describe("bracket steps", () => {
@@ -23,8 +23,8 @@ describe("bracket steps", () => {
 });
 
 describe("withholding", () => {
-  it("C2 withheld less than tax -> pay 3,500 more", () => expect(run({ monthlySalary: "35000", withheldTax: "2000" }).balance).toBe(3500));
-  it("C3 withheld equals tax -> 0", () => expect(run({ monthlySalary: "35000", withheldTax: "5500" }).balance).toBe(0));
+  it("C2 withheld less than tax -> pay 3,500 more", () => expect(run({ monthlySalary: "420000", withheldTax: "2000" }).balance).toBe(3500));
+  it("C3 withheld equals tax -> 0", () => expect(run({ monthlySalary: "420000", withheldTax: "5500" }).balance).toBe(0));
 });
 
 describe("mixed income + deduction", () => {
@@ -32,7 +32,7 @@ describe("mixed income + deduction", () => {
   // net = 720,000 - 136,000 - 60,000 - social security 9,000 = 515,000
   // tax = 7,500 + 20,000 + 2,250 (15,000 x 15%) = 29,750
   it("C4 salary + rent + social security", () => {
-    const r = run({ monthlySalary: "50000", otherIncome: "120000", otherIncomeType: "40_5_building", selectedDeductions: ["ประกันสังคม"], deductionAmounts: { ประกันสังคม: "9000" } });
+    const r = run({ monthlySalary: "600000", otherIncome: "120000", otherIncomeType: "40_5_building", selectedDeductions: ["ประกันสังคม"], deductionAmounts: { ประกันสังคม: "9000" } });
     expect(r.taxableIncome).toBe(515000); expect(r.estimatedTax).toBe(29750);
   });
 });
@@ -40,6 +40,6 @@ describe("mixed income + deduction", () => {
 describe("unsafe inputs", () => {
   it("negative input flags error", () => expect(run({ monthlySalary: "-1" }).hasErrors).toBe(true));
   it("text input flags error", () => expect(run({ bonus: "abc" }).hasErrors).toBe(true));
-  it("decimals accepted: 12.50/month", () => expect(run({ monthlySalary: "12.50" }).annualIncome).toBe(150));
+  it("decimals accepted: 12.50/year", () => expect(run({ monthlySalary: "12.50" }).annualIncome).toBe(12.5));
   it("100,000,000 is accepted, above is rejected", () => { expect(run({ bonus: "100000000" }).hasErrors).toBe(false); expect(run({ bonus: "100000001" }).hasErrors).toBe(true); });
 });
