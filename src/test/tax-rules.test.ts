@@ -37,7 +37,7 @@ describe("income classification asks instead of guessing", () => {
 
 describe("engine with questionnaire sources", () => {
   it("S1 salary + rent + doctor", () => {
-    const r = run({ monthlySalary: "50000", incomeSources: [src("40_5", { kind: "building", mode: "flat" }, "360000"), src("40_6", { kind: "medical", mode: "flat" }, "1000000")] });
+    const r = run({ monthlySalary: "600000", incomeSources: [src("40_5", { kind: "building", mode: "flat" }, "360000"), src("40_6", { kind: "medical", mode: "flat" }, "1000000")] });
     expect(r.salaryExpense).toBe(808000); expect(r.taxableIncome).toBe(1092000); expect(r.estimatedTax).toBe(138000);
   });
   it("S2 unclassified income counted without expense and flagged", () => {
@@ -45,7 +45,7 @@ describe("engine with questionnaire sources", () => {
     expect(r.taxableIncome).toBe(440000); expect(r.estimatedTax).toBe(21500); expect(r.needsReview).toBe(true); expect(r.unclassifiedIncome.length).toBe(1);
   });
   it("S3 withholding from salary and sources add up", () => {
-    const r = run({ monthlySalary: "35000", withheldTax: "3000", incomeSources: [src("40_2", { kind: "job" }, "100000", { withheld: "3000" })] });
+    const r = run({ monthlySalary: "420000", withheldTax: "3000", incomeSources: [src("40_2", { kind: "job" }, "100000", { withheld: "3000" })] });
     expect(r.withheldTax).toBe(6000);
   });
   it("S4 excluded 40(4) is not counted", () => expect(run({ incomeSources: [src("40_4", { kind: "int", merge: "no" }, "50000")] }).annualIncome).toBe(0));
@@ -60,22 +60,22 @@ describe("engine with questionnaire sources", () => {
 describe("deductions require confirmed eligibility", () => {
   const sel = { selectedDeductions: ["ประกันชีวิต"], deductionAmounts: { ประกันชีวิต: "50000" } };
   const yes = { paid: "yes", term: "yes", rider: "yes", notify: "yes" };
-  it("D1 unanswered -> not counted, shown as pending", () => { const r = run({ monthlySalary: "35000", ...sel, deductionFacts: {} }); expect(r.deductionTotal).toBe(60000); expect(r.deductionStatus["ประกันชีวิต"]).toBe("pending"); expect(r.pendingDeductionPotential).toBe(50000); });
-  it("D2 all yes -> counted", () => expect(run({ monthlySalary: "35000", ...sel, deductionFacts: { ประกันชีวิต: yes } }).deductionTotal).toBe(110000));
-  it("D3 one unsure -> not counted", () => { const r = run({ monthlySalary: "35000", ...sel, deductionFacts: { ประกันชีวิต: { paid: "yes", term: "unsure", rider: "yes", notify: "yes" } } }); expect(r.deductionTotal).toBe(60000); expect(r.deductionStatus["ประกันชีวิต"]).toBe("pending"); });
-  it("D4 one no -> ineligible, no potential", () => { const r = run({ monthlySalary: "35000", ...sel, deductionFacts: { ประกันชีวิต: { paid: "no", term: "yes", rider: "yes", notify: "yes" } } }); expect(r.deductionStatus["ประกันชีวิต"]).toBe("ineligible"); expect(r.pendingDeductionPotential).toBe(0); });
-  it("D5 cap still applies after confirmation", () => expect(run({ monthlySalary: "35000", selectedDeductions: ["ประกันชีวิต"], deductionAmounts: { ประกันชีวิต: "150000" }, deductionFacts: { ประกันชีวิต: yes } }).deductionTotal).toBe(160000));
-  it("D6 personal allowance needs no facts", () => expect(run({ monthlySalary: "35000", deductionFacts: {} }).deductionTotal).toBe(60000));
+  it("D1 unanswered -> not counted, shown as pending", () => { const r = run({ monthlySalary: "420000", ...sel, deductionFacts: {} }); expect(r.deductionTotal).toBe(60000); expect(r.deductionStatus["ประกันชีวิต"]).toBe("pending"); expect(r.pendingDeductionPotential).toBe(50000); });
+  it("D2 all yes -> counted", () => expect(run({ monthlySalary: "420000", ...sel, deductionFacts: { ประกันชีวิต: yes } }).deductionTotal).toBe(110000));
+  it("D3 one unsure -> not counted", () => { const r = run({ monthlySalary: "420000", ...sel, deductionFacts: { ประกันชีวิต: { paid: "yes", term: "unsure", rider: "yes", notify: "yes" } } }); expect(r.deductionTotal).toBe(60000); expect(r.deductionStatus["ประกันชีวิต"]).toBe("pending"); });
+  it("D4 one no -> ineligible, no potential", () => { const r = run({ monthlySalary: "420000", ...sel, deductionFacts: { ประกันชีวิต: { paid: "no", term: "yes", rider: "yes", notify: "yes" } } }); expect(r.deductionStatus["ประกันชีวิต"]).toBe("ineligible"); expect(r.pendingDeductionPotential).toBe(0); });
+  it("D5 cap still applies after confirmation", () => expect(run({ monthlySalary: "420000", selectedDeductions: ["ประกันชีวิต"], deductionAmounts: { ประกันชีวิต: "150000" }, deductionFacts: { ประกันชีวิต: yes } }).deductionTotal).toBe(160000));
+  it("D6 personal allowance needs no facts", () => expect(run({ monthlySalary: "420000", deductionFacts: {} }).deductionTotal).toBe(60000));
   it("D7 donation counted only when confirmed", () => {
-    const o = { monthlySalary: "35000", selectedDeductions: ["เงินบริจาค"], deductionAmounts: { เงินบริจาค: "10000" } };
+    const o = { monthlySalary: "420000", selectedDeductions: ["เงินบริจาค"], deductionAmounts: { เงินบริจาค: "10000" } };
     expect(run({ ...o, deductionFacts: {} }).deductionTotal).toBe(60000);
     expect(run({ ...o, deductionFacts: { เงินบริจาค: { valid: "yes", self: "yes" } } }).deductionTotal).toBe(70000);
   });
-  it("D8 year 2569 marks result as estimate", () => expect(run({ monthlySalary: "35000", taxYear: "2569" }).needsReview).toBe(true));
+  it("D8 year 2569 marks result as estimate", () => expect(run({ monthlySalary: "420000", taxYear: "2569" }).needsReview).toBe(true));
 });
 
 describe("conditions follow the RD 2568 instruction", () => {
-  const sel = (name: string, amt: string) => ({ monthlySalary: "35000", selectedDeductions: [name], deductionAmounts: { [name]: amt } });
+  const sel = (name: string, amt: string) => ({ monthlySalary: "420000", selectedDeductions: [name], deductionAmounts: { [name]: amt } });
   it("C1 parents need the legitimate-child condition", () => {
     const four = { age: "yes", inc: "yes", care: "yes" };
     expect(run({ ...sel("บิดามารดา", "60000"), deductionFacts: { บิดามารดา: four } }).deductionStatus["บิดามารดา"]).toBe("pending");
