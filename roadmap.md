@@ -7,3 +7,4 @@
 - [x] AI step explanations on calculator (AI Gateway, explain only)
 - [ ] Remaining prompt parts (1D-9 from uploaded prompt set; part 10 on hold)
 - [x] Part 1 code from part1-code.zip (tax.ts, tax-rules.ts, tax-data.tsx, tests)
+- [ ] Prompt 6: current-data reports, conditional document checklist, honest printing, and empty/incomplete/changed/error flow tests
