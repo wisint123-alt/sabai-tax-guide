@@ -39,7 +39,7 @@ export const sampleData = (): TaxData => ({
   source: "sample",
   taxYear: "2568",
   userType: "salary",
-  monthlySalary: "35000",
+  monthlySalary: "420000",
   bonus: "0",
   otherIncome: "0",
   selectedDeductions: ["ค่าลดหย่อนส่วนตัว"],

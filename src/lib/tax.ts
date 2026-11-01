@@ -81,7 +81,8 @@ function computeCore(d: SummaryInput) {
   ];
   const hasErrors = fields.some((x) => validateAmount(x) !== null);
 
-  const salaryIncome = toAmount(d.monthlySalary) * 12 + toAmount(d.bonus);
+  // monthlySalary stores the YEARLY salary figure (UI collects บาท/ปี); name kept for data-model compatibility.
+  const salaryIncome = toAmount(d.monthlySalary) + toAmount(d.bonus);
 
   // ---- Build income items for 40(2)-(8) ----
   const items: Item[] = [];
