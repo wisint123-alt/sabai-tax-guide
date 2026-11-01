@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { sampleData, emptyData, type TaxData } from '@/lib/tax-data';
+import { computeSummary } from '@/lib/tax';
+import { buildTaxReport } from '@/lib/tax-report';
+
+const report = (d: TaxData) => buildTaxReport(d, computeSummary(d));
+describe('current-data tax reports (prototype, not independently reviewed tax advice)', () => {
+  it('empty input has no numeric report or checklist', () => { const r = report(emptyData()); expect(r.status).toBe('empty'); expect(r.canShowAmounts).toBe(false); expect(r.documents).toHaveLength(0); });
+  it('incomplete income classification is flagged', () => { const r = report({ ...sampleData(), incomeSources: [{ id: 'r', category: '40_5', answers: {}, gross: '120000', actualCost: '', withheld: '' }] }); expect(r.status).toBe('incomplete'); expect(r.result.unclassifiedIncome).toHaveLength(1); });
+  it('selected salary without amount is incomplete', () => expect(report({ ...emptyData(), incomeCategories: ['40_1'] }).status).toBe('incomplete'));
+  it('income changes use latest calculator result: 420000 -> 600000', () => { expect(report(sampleData()).result.estimatedTax).toBe(5500); const r = report({ ...sampleData(), monthlySalary: '600000' }); expect(r.result.annualIncome).toBe(600000); expect(r.result.estimatedTax).toBe(21500); });
+  it('changed deduction and eligibility change current results', () => { const d = { ...sampleData(), selectedDeductions: ['ประกันสังคม'], deductionAmounts: { ประกันสังคม: '9000' }, deductionFacts: { ประกันสังคม: { paid: 'yes' } } }; expect(report(d).result.deductionTotal).toBe(69000); expect(report(d).result.estimatedTax).toBe(5050); const r = report({ ...d, deductionFacts: { ประกันสังคม: { paid: 'unsure' } } }); expect(r.status).toBe('incomplete'); expect(r.result.deductionTotal).toBe(60000); expect(r.result.estimatedTax).toBe(5500); });
+  it('invalid input suppresses report amounts rather than showing engine zeroes', () => { const r = report({ ...sampleData(), monthlySalary: '-1' }); expect(r.status).toBe('invalid'); expect(r.canShowAmounts).toBe(false); });
+  it('unsupported year never displays fallback amounts', () => { const r = report({ ...sampleData(), taxYear: '2567' }); expect(r.status).toBe('year-blocked'); expect(r.canShowAmounts).toBe(false); });
+  it('withholding uses the same result: 5500 - 2000 = 3500', () => { const r = report({ ...sampleData(), withheldTax: '2000' }); expect(r.result.withheldTax).toBe(2000); expect(r.result.balance).toBe(3500); });
+  it('checkmarks do not carry over when related income or year changes', () => { const before = report(sampleData()).documents.map(x => x.id); expect(report({ ...sampleData(), monthlySalary: '600000' }).documents.every(x => !before.includes(x.id))).toBe(true); expect(report({ ...sampleData(), taxYear: '2569' }).documents.every(x => !before.includes(x.id))).toBe(true); });
+  it('deduction evidence is derived from selected facts and removed when deselected', () => { const r = report({ ...sampleData(), selectedDeductions: ['ประกันสังคม'], deductionAmounts: { ประกันสังคม: '9000' }, deductionFacts: { ประกันสังคม: { paid: 'unsure' } } }); expect(r.documents).toHaveLength(3); expect(r.documents[2]?.pending).toBe(true); expect(report(sampleData()).documents).toHaveLength(2); });
+  it('selected but excluded income cannot appear as a complete report', () => { const r = report({ ...sampleData(), incomeSources: [{ id: 'd', category: '40_4', answers: { kind: 'int', merge: 'no' }, gross: '10000', actualCost: '', withheld: '1000' }] }); expect(r.status).toBe('incomplete'); expect(r.result.annualIncome).toBe(420000); });
+});
