@@ -70,7 +70,6 @@ function Robot({ small = false }) {
   return <span className={`robot ${small ? 'robot-small' : ''}`}><Bot size={small ? 20 : 27} /></span>;
 }
 const PATHS = { home: '/', income: '/income', deductions: '/deductions', calculator: '/calculator', expenses: '/expenses', chat: '/chat', reports: '/reports', settings: '/settings' };
-const DOCS = ['หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) หากมี','เอกสารรายได้และหลักฐานการรับเงิน','หลักฐานค่าลดหย่อนที่เกี่ยวข้องและเข้าเงื่อนไข','เอกสารประกันหรือกองทุน หากใช้สิทธิ','หลักฐานค่าใช้จ่ายที่เกี่ยวข้องกับเงินได้'];
 
 function AmountField({ label, value, onChange, placeholder, hint }) {
   const err = validateAmount(value);
