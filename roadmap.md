@@ -5,6 +5,8 @@
 - [x] Prompt 1B: tax-data.tsx
 - [x] Prompt 1C: tax.ts
 - [x] AI step explanations on calculator (AI Gateway, explain only)
-- [ ] Remaining prompt parts (1D-9 from uploaded prompt set; part 10 on hold)
+- [x] Prompt 5A demo chat with sources + guard
+- [ ] Parts 6-9 (7A-7D): waiting for reference screenshots from user
+- [ ] Part 10 (live AI chat): on hold per prompt set
 - [x] Part 1 code from part1-code.zip (tax.ts, tax-rules.ts, tax-data.tsx, tests)
-- [ ] Prompt 6: current-data reports, conditional document checklist, honest printing, and empty/incomplete/changed/error flow tests
+- [x] Prompt 6: current-data reports, conditional document checklist, honest printing, and empty/incomplete/changed/error flow tests
