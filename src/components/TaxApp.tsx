@@ -8,6 +8,7 @@ import { explainStep } from '@/lib/explain.functions';
 import TaxReports from '@/components/TaxReports';
 import { checkUserMessage } from '@/lib/chat-guard';
 import { answerQuestion } from '@/lib/chat-answers';
+import { askTaxChat } from '@/lib/chat.functions';
 import { getSource } from '@/lib/tax-sources';
 const chatLimit = { last: 0, count: 0 };
 import { computeSummary, validateAmount, toAmount } from '@/lib/tax';
@@ -81,6 +82,7 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const [mobileNav, setMobileNav] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [chatError, setChatError] = useState('');
+  const [chatMode, setChatMode] = useState('unknown');
   const { data, update, loadSample, clearAll } = useTaxData();
   const { taxYear, userType, monthlySalary, bonus, otherIncome, selectedDeductions, deductionAmounts, messages, showDemo, documentChecks, source } = data;
   const chatInput = data.chatDraft;
@@ -107,12 +109,19 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
     if (chatLimit.count >= 30) { setChatError('ครบ 30 ข้อความแล้ว กรุณาเปิดหน้าใหม่หรือเริ่มแชทใหม่'); return; }
     chatLimit.last = now; chatLimit.count++;
     setChatError('');
+    const history = [...messages.slice(1), { role: 'user', text: q }].map(m => ({ role: m.role, text: m.text }));
     update(d => ({ messages: [...d.messages, { role: 'user', text: q }], chatDraft: '' }), false);
-    let ans;
-    try { ans = answerQuestion(q, { taxYear, incomeCategories: data.incomeCategories }); }
-    catch { setChatError('ขออภัย ยังตอบไม่ได้ในขณะนี้'); return; }
     setThinking(true);
-    setTimeout(() => { update(d => ({ messages: [...d.messages, { role: 'assistant', text: ans.text, sourceIds: ans.sourceIds, needsVerification: ans.needsVerification }] }), false); setThinking(false); }, 300);
+    const demoAnswer = () => { const a = answerQuestion(q, { taxYear, incomeCategories: data.incomeCategories }); return { role: 'assistant', text: a.text, sourceIds: a.sourceIds, needsVerification: a.needsVerification, demo: true }; };
+    askTaxChat({ data: { messages: history, taxYear } })
+      .then(r => {
+        if (r.mode === 'demo') { setChatMode('demo'); update(d => ({ messages: [...d.messages, demoAnswer()] }), false); return; }
+        if (!r.ok) { setChatError(r.text || 'ขออภัย ยังตอบไม่ได้ในขณะนี้'); return; }
+        setChatMode('live');
+        update(d => ({ messages: [...d.messages, { role: 'assistant', text: r.text, sourceIds: r.sources.map(s => s.id), needsVerification: r.needsVerification }] }), false);
+      })
+      .catch(() => { setChatMode('demo'); try { update(d => ({ messages: [...d.messages, demoAnswer()] }), false); } catch { setChatError('ขออภัย ยังตอบไม่ได้ในขณะนี้'); } })
+      .finally(() => setThinking(false));
   };
 
   const Sidebar = () => <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
