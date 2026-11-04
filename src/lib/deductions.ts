@@ -84,8 +84,8 @@ export function childrenStatus(children: Child[] | undefined, taxYear: string, v
   return { status, amount: r.total, pendingCount: r.results.filter((x) => x.status === "pending").length };
 }
 
-/** Parents: 30,000 per eligible parent (count 1-4), capped by parents_total. */
+/** Parents: parents_total covers up to 4 people, so each eligible parent gets parents_total / 4. */
 export function parentsAmount(count: string | undefined, v: Record<string, number>) {
   const n = Math.max(0, Math.min(4, Math.floor(Number(count) || 0)));
-  return Math.min(n * 30000, v.parents_total ?? 0);
+  return ((v.parents_total ?? 0) / 4) * n;
 }

@@ -1,6 +1,7 @@
 // Thai personal income tax engine (Sabai Tax Guide). Rule values live in ./tax-rules.ts
 // (tax year, source URL, verification status, last reviewed). Brackets/limits are NOT hard-coded here.
 import { RULESETS, BRACKETS_2568, DEDUCTION_ITEMS, OTHER_INCOME_TYPES, evaluateDeduction, getRules, resolveSource, INCOME_CATEGORIES, type IncomeSource } from "./tax-rules";
+import { childrenStatus, parentsAmount, type Child } from "./deductions";
 
 // RATES_VERIFIED stays false until the numbers are cross-checked with the RD calculator.
 export const RATES_VERIFIED = false;
@@ -51,6 +52,7 @@ export type SummaryInput = {
   withheldTax?: string; // tax withheld on 40(1) salary (50 tawi)
   incomeSources?: IncomeSource[]; // questionnaire sources for 40(2)-(8); when non-empty, otherIncome is ignored
   deductionFacts?: Record<string, Record<string, string>>; // when defined, eligibility facts are enforced
+  children?: Child[]; // per-child answers; with deductionFacts the child amount is computed, never typed
 };
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -135,6 +137,16 @@ function computeCore(d: SummaryInput) {
     if (n === "ค่าลดหย่อนส่วนตัว") continue; // automatic
     const item = DEDUCTION_ITEMS.find((x) => x.name === n);
     let amt = dedAmt(n);
+    // Family items: amount is computed from answers (not typed) once the questionnaire is in use.
+    if (d.deductionFacts && n === "บุตร") {
+      const cs = childrenStatus(d.children, d.taxYear ?? "", v);
+      deductionStatus[n] = cs.status === "eligible" ? "counted" : cs.status;
+      pendingPotential += cs.pendingCount * val("child");
+      if (cs.status === "eligible") applied[n] = cs.amount;
+      continue;
+    }
+    if (d.deductionFacts && n === "บิดามารดา") amt = parentsAmount(d.deductionFacts[n]?.count, v);
+    if (d.deductionFacts && n === "คู่สมรสไม่มีเงินได้") amt = val("spouse");
     if (item?.cap) {
       const max = val(item.cap);
       if (amt > max) notes.push(`${n}: ปรับลดเหลือ ${max.toLocaleString("th-TH")} บาท (เกินเพดาน)`);
@@ -145,6 +157,8 @@ function computeCore(d: SummaryInput) {
       const ev = evaluateDeduction(n, d.deductionFacts[n]);
       state = ev === "eligible" ? "counted" : ev === "ineligible" ? "ineligible" : "pending";
     }
+    deductionStatus[n] = state;
+    if (d.deductionFacts && n === "บิดามารดา" && amt <= 0 && state === "counted") state = "pending"; // count not answered
     deductionStatus[n] = state;
     if (state === "pending") { pendingPotential += amt; continue; }
     if (state === "ineligible") continue;
@@ -183,7 +197,7 @@ function computeCore(d: SummaryInput) {
   if (picked("กองทุน SSF / RMF")) notes.push("SSF: ไม่พบสิทธิซื้อใหม่ในคู่มือปี 2568 ตรวจสอบก่อนใช้สิทธิ");
   if (picked("ค่าใช้จ่ายเพื่อการศึกษา")) notes.push("ค่าใช้จ่ายเพื่อการศึกษา: ไม่พบในคู่มือปี 2568 ตรวจสอบก่อนใช้สิทธิ");
   if (picked("กองทุนสำรองเลี้ยงชีพ")) notes.push("กองทุนสำรองเลี้ยงชีพ: คำนวณแบบย่อ ตรวจกับเอกสารจริง");
-  if (picked("บุตร")) notes.push("บุตร: ระบบยังไม่ตรวจจำนวนคน ตรวจยอดตามเงื่อนไขบุตรแต่ละคน");
+  if (picked("บุตร") && !d.deductionFacts) notes.push("บุตร: ระบบยังไม่ตรวจจำนวนคน ตรวจยอดตามเงื่อนไขบุตรแต่ละคน");
   if (picked("ประกันสังคม")) notes.push("ประกันสังคม: หักตามที่จ่ายจริงตามกฎหมายประกันสังคม");
 
   // ---- Tax ----
