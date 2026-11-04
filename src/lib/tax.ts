@@ -224,7 +224,7 @@ function computeCore(d: SummaryInput) {
     method: useAlt ? ("alt-0.5%" as const) : ("progressive" as const),
     bracketRows: prog.rows.map((x) => ({ ...x, tax: round2(x.tax) })),
     withheldTax, balance, estimateOnly, rulesYear: R.year,
-    deductionStatus, pendingDeductionPotential: round2(pendingPotential), unclassifiedIncome: unclassified,
+    deductionStatus, appliedDeductions: applied, pendingDeductionPotential: round2(pendingPotential), unclassifiedIncome: unclassified,
     needsReview: unclassified.length > 0 || pending.length > 0 || estimateOnly,
     notes,
   };

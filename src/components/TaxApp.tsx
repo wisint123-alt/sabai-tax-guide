@@ -221,7 +221,7 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const AnsRow = (c, k, q) => <div className="q-block"><strong>{q}</strong><div className="q-options">{FACT_OPTS.map(([v,l]) => <button type="button" key={v} className={c[k] === v ? 'on' : ''} aria-pressed={c[k] === v} onClick={() => setKid(c.id, k, v)}>{l}</button>)}</div></div>;
   const ChildrenForm = () => <div className="q-block">
     <small className="field-hint">กรอกบุตรทุกคน (รวมคนที่อาจไม่ได้สิทธิ) เพื่อให้ระบบนับลำดับบุตรได้ถูกต้อง ไม่ต้องใช้เลขบัตรประชาชน</small>
-    {kids.map((c, i) => { const r = kidRes[i]; return <div key={c.id} className="q-block" style={{borderTop:'1px solid var(--border, #e5e7eb)',paddingTop:10}}>
+    {kids.map((c, i) => { const r = kidRes[i]; return <div key={c.id} className="q-block" style={{borderTop:'1px solid var(--border)',paddingTop:10}}>
       <strong>บุตรคนที่ {i+1}{r?.order ? ` (ลำดับตามปีเกิด: ${r.order})` : ''}</strong>
       <label className="q-block"><span>ความสัมพันธ์</span><select aria-label={`ความสัมพันธ์ บุตรคนที่ ${i+1}`} value={c.relation} onChange={e=>setKid(c.id,'relation',e.target.value)}><option value="">เลือก</option><option value="own">บุตรชอบด้วยกฎหมายของฉัน</option><option value="spouse">บุตรชอบด้วยกฎหมายของคู่สมรส</option><option value="adopted">บุตรบุญธรรม</option></select></label>
       <label className="q-block"><span>ปีเกิด (พ.ศ.)</span><input className="amount-input" aria-label={`ปีเกิด บุตรคนที่ ${i+1}`} inputMode="numeric" maxLength={4} placeholder="เช่น 2562" value={c.birthYear} onChange={e=>setKid(c.id,'birthYear',e.target.value.replace(/\D/g,''))}/></label>
