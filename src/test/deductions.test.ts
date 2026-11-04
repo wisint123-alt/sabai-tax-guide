@@ -18,19 +18,19 @@ describe("children", () => {
   it("first child born 2562 gets no extra even if entered second", () => expect(ev([kid({ birthYear: "2563" }), kid({ birthYear: "2562" })]).total).toBe(90000));
   it("ineligible older child still counts in birth order", () => {
     const r = ev([kid({ birthYear: "2530" }), kid({ birthYear: "2562" })]); // age 38 -> ineligible
-    expect(r.results[0].status).toBe("ineligible"); expect(r.total).toBe(60000);
+    expect(r.results[0]?.status).toBe("ineligible"); expect(r.total).toBe(60000);
   });
   it("age 22 studying -> eligible; not studying -> ineligible; unsure -> pending", () => {
     expect(ev([kid({ birthYear: "2546", studying: "yes" })]).total).toBe(30000);
-    expect(ev([kid({ birthYear: "2546", studying: "no" })]).results[0].status).toBe("ineligible");
-    expect(ev([kid({ birthYear: "2546", studying: "unsure" })]).results[0].status).toBe("pending");
+    expect(ev([kid({ birthYear: "2546", studying: "no" })]).results[0]?.status).toBe("ineligible");
+    expect(ev([kid({ birthYear: "2546", studying: "unsure" })]).results[0]?.status).toBe("pending");
   });
-  it("age 26 -> ineligible", () => expect(ev([kid({ birthYear: "2542", studying: "yes" })]).results[0].status).toBe("ineligible"));
+  it("age 26 -> ineligible", () => expect(ev([kid({ birthYear: "2542", studying: "yes" })]).results[0]?.status).toBe("ineligible"));
   it("prior-year income >= 30,000 -> ineligible", () => expect(ev([kid({ lowIncome: "no" })]).total).toBe(0));
-  it("missing birth year -> pending, no amount", () => { const r = ev([kid({ birthYear: "" })]); expect(r.results[0].status).toBe("pending"); expect(r.total).toBe(0); });
+  it("missing birth year -> pending, no amount", () => { const r = ev([kid({ birthYear: "" })]); expect(r.results[0]?.status).toBe("pending"); expect(r.total).toBe(0); });
   it("adopted child: base only, and not counted beyond 3 children", () => {
     expect(ev([kid({ birthYear: "2555" }), kid({ relation: "adopted", birthYear: "2562" })]).total).toBe(60000);
-    expect(ev([kid({ birthYear: "2550" }), kid({ birthYear: "2552" }), kid({ birthYear: "2554" }), kid({ relation: "adopted" })]).results[3].status).toBe("ineligible");
+    expect(ev([kid({ birthYear: "2550" }), kid({ birthYear: "2552" }), kid({ birthYear: "2554" }), kid({ relation: "adopted" })]).results[3]?.status).toBe("ineligible");
   });
 });
 

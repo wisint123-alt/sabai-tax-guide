@@ -20,7 +20,7 @@ const yearOk = (y: string) => /^\d{4}$/.test(y) && Number(y) >= 2400 && Number(y
 /** Evaluates each child. v = rule values for the year (child, child_extra). */
 export function evaluateChildren(children: Child[], taxYear: string, v: Record<string, number>) {
   const ty = Number(taxYear);
-  const base = v.child ?? 0, extra = v.child_extra ?? 0;
+  const base = v["child"] ?? 0, extra = v["child_extra"] ?? 0;
   // Birth order counts every own (legal) child, eligible or not, oldest first; ties keep entry order.
   const own = children.map((c, i) => ({ c, i })).filter((x) => x.c.relation === "own");
   const orderUnknown = own.some((x) => !yearOk(x.c.birthYear));
@@ -55,10 +55,11 @@ export function evaluateChildren(children: Child[], taxYear: string, v: Record<s
   });
 
   // Adopted children: counted only while the total counted children stays within 3.
-  const ownEligible = res.filter((r, i) => children[i].relation !== "adopted" && r.status === "eligible").length;
+  const ownEligible = res.filter((r, i) => children[i]?.relation !== "adopted" && r.status === "eligible").length;
   let adoptedSlots = Math.max(0, 3 - ownEligible);
   res.forEach((r, i) => {
     const c = children[i];
+    if (!c) return;
     if (r.status !== "eligible") return;
     if (c.relation === "adopted") {
       if (adoptedSlots <= 0) { r.status = "ineligible"; r.reasons.push("บุตรบุญธรรมนับได้เมื่อรวมบุตรที่ใช้สิทธิไม่เกิน 3 คน"); return; }
@@ -87,5 +88,5 @@ export function childrenStatus(children: Child[] | undefined, taxYear: string, v
 /** Parents: parents_total covers up to 4 people, so each eligible parent gets parents_total / 4. */
 export function parentsAmount(count: string | undefined, v: Record<string, number>) {
   const n = Math.max(0, Math.min(4, Math.floor(Number(count) || 0)));
-  return ((v.parents_total ?? 0) / 4) * n;
+  return ((v["parents_total"] ?? 0) / 4) * n;
 }

@@ -145,7 +145,7 @@ function computeCore(d: SummaryInput) {
       if (cs.status === "eligible") applied[n] = cs.amount;
       continue;
     }
-    if (d.deductionFacts && n === "บิดามารดา") amt = parentsAmount(d.deductionFacts[n]?.count, v);
+    if (d.deductionFacts && n === "บิดามารดา") amt = parentsAmount(d.deductionFacts[n]?.["count"], v);
     if (d.deductionFacts && n === "คู่สมรสไม่มีเงินได้") amt = val("spouse");
     if (item?.cap) {
       const max = val(item.cap);
