@@ -1,4 +1,5 @@
 import type { IncomeSource } from "@/lib/tax-rules";
+import type { Child } from "@/lib/deductions";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type ChatMessage = { role: "assistant" | "user"; text: string };
@@ -21,6 +22,7 @@ export type TaxData = {
   incomeCategories?: string[];
   incomeSources?: IncomeSource[];
   deductionFacts?: Record<string, Record<string, string>>;
+  children?: Child[];
   selectedDeductions: string[];
   deductionAmounts: Record<string, string>;
   documentChecks: string[];
@@ -47,6 +49,7 @@ export const sampleData = (): TaxData => ({
   incomeCategories: ["40_1"],
   incomeSources: [],
   deductionFacts: {},
+  children: [],
   documentChecks: [],
   messages: [WELCOME],
   chatDraft: "",
@@ -64,6 +67,7 @@ export const emptyData = (): TaxData => ({
   incomeCategories: [],
   incomeSources: [],
   deductionFacts: {},
+  children: [],
 });
 
 const KEY = "ai-tax-assistant:v1";
