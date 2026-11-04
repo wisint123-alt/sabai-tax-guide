@@ -79,7 +79,7 @@ describe("conditions follow the RD 2568 instruction", () => {
   it("C1 parents need the legitimate-child condition", () => {
     const four = { age: "yes", inc: "yes", care: "yes" };
     expect(run({ ...sel("บิดามารดา", "60000"), deductionFacts: { บิดามารดา: four } }).deductionStatus["บิดามารดา"]).toBe("pending");
-    expect(run({ ...sel("บิดามารดา", "60000"), deductionFacts: { บิดามารดา: { ...four, legal: "yes" } } }).deductionTotal).toBe(120000);
+    expect(run({ ...sel("บิดามารดา", "60000"), deductionFacts: { บิดามารดา: { ...four, legal: "yes", count: "2" } } }).deductionTotal).toBe(120000); // 60,000 personal + 2 parents x 30,000
   });
   it("C2 parents' health insurance has its own conditions, capped at 15,000", () => {
     const f3 = { inc: "yes", legal: "yes", paid: "yes" };
@@ -90,7 +90,9 @@ describe("conditions follow the RD 2568 instruction", () => {
   it("C3 child needs prior-year income fact", () => {
     const k = { kind: "yes", age: "yes" };
     expect(run({ ...sel("บุตร", "30000"), deductionFacts: { บุตร: k } }).deductionStatus["บุตร"]).toBe("pending");
-    expect(run({ ...sel("บุตร", "30000"), deductionFacts: { บุตร: { ...k, inc: "yes" } } }).deductionTotal).toBe(90000);
+    const child = { id: "a", relation: "own", birthYear: "2560", studying: "", lowIncome: "yes", supported: "yes" };
+    expect(run({ ...sel("บุตร", "30000"), deductionFacts: { บุตร: k }, children: [{ ...child, lowIncome: "unsure" }] }).deductionStatus["บุตร"]).toBe("pending");
+    expect(run({ ...sel("บุตร", "30000"), deductionFacts: { บุตร: k }, children: [child] }).deductionTotal).toBe(90000);
   });
   it("C4 donation counted at actual amount with a note about 2x", () => {
     const r = run({ ...sel("เงินบริจาค", "10000"), deductionFacts: { เงินบริจาค: { valid: "yes", self: "yes" } } });
