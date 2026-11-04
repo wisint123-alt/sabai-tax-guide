@@ -8,6 +8,7 @@ import { explainStep } from '@/lib/explain.functions';
 import TaxReports from '@/components/TaxReports';
 import { checkUserMessage } from '@/lib/chat-guard';
 import { answerQuestion } from '@/lib/chat-answers';
+import { evaluateChildren, newChild } from "@/lib/deductions";
 import { askTaxChat } from '@/lib/chat.functions';
 import { getSource } from '@/lib/tax-sources';
 const chatLimit = { last: 0, count: 0 };
@@ -212,19 +213,41 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const setFact = (name, fid, v) => update(d => ({ deductionFacts: { ...(d.deductionFacts||{}), [name]: { ...((d.deductionFacts||{})[name]||{}), [fid]: v } } }));
   const STATE_LABEL = { counted: ['นับในการคำนวณ', ''], pending: ['ยังไม่นับ · รอยืนยันเงื่อนไข', 'warn'], ineligible: ['ไม่นับ · ไม่เข้าเงื่อนไข', 'bad'] };
   const st = (s) => R.allVerified ? s : 'pending';
+  const FAMILY = ['บุตร', 'บิดามารดา', 'คู่สมรสไม่มีเงินได้'];
+  const kids = data.children || [];
+  const setKid = (id, k, v) => update(d => ({ children: (d.children||[]).map(c => c.id === id ? { ...c, [k]: v } : c), deductionFacts: d.deductionFacts || {} }));
+  const kidRes = evaluateChildren(kids, taxYear, R.v).results;
+  const KID_STATE = { eligible: ['ได้สิทธิ', ''], pending: ['ต้องตรวจสอบเพิ่มเติม', 'warn'], ineligible: ['ไม่ได้สิทธิ', 'bad'] };
+  const AnsRow = (c, k, q) => <div className="q-block"><strong>{q}</strong><div className="q-options">{FACT_OPTS.map(([v,l]) => <button type="button" key={v} className={c[k] === v ? 'on' : ''} aria-pressed={c[k] === v} onClick={() => setKid(c.id, k, v)}>{l}</button>)}</div></div>;
+  const ChildrenForm = () => <div className="q-block">
+    <small className="field-hint">กรอกบุตรทุกคน (รวมคนที่อาจไม่ได้สิทธิ) เพื่อให้ระบบนับลำดับบุตรได้ถูกต้อง ไม่ต้องใช้เลขบัตรประชาชน</small>
+    {kids.map((c, i) => { const r = kidRes[i]; return <div key={c.id} className="q-block" style={{borderTop:'1px solid var(--border, #e5e7eb)',paddingTop:10}}>
+      <strong>บุตรคนที่ {i+1}{r?.order ? ` (ลำดับตามปีเกิด: ${r.order})` : ''}</strong>
+      <label className="q-block"><span>ความสัมพันธ์</span><select aria-label={`ความสัมพันธ์ บุตรคนที่ ${i+1}`} value={c.relation} onChange={e=>setKid(c.id,'relation',e.target.value)}><option value="">เลือก</option><option value="own">บุตรชอบด้วยกฎหมายของฉัน</option><option value="spouse">บุตรชอบด้วยกฎหมายของคู่สมรส</option><option value="adopted">บุตรบุญธรรม</option></select></label>
+      <label className="q-block"><span>ปีเกิด (พ.ศ.)</span><input className="amount-input" aria-label={`ปีเกิด บุตรคนที่ ${i+1}`} inputMode="numeric" maxLength={4} placeholder="เช่น 2562" value={c.birthYear} onChange={e=>setKid(c.id,'birthYear',e.target.value.replace(/\D/g,''))}/></label>
+      {r?.age != null && r.age >= 20 && r.age <= 25 && AnsRow(c, 'studying', 'กำลังเรียนระดับอุดมศึกษาหรือไม่')}
+      {AnsRow(c, 'lowIncome', 'เงินได้ของบุตรในปีก่อนหน้าไม่ถึง 30,000 บาทใช่หรือไม่')}
+      {AnsRow(c, 'supported', 'บุตรอยู่ในความอุปการะของคุณใช่หรือไม่')}
+      {r && <><span className={`state-chip ${KID_STATE[r.status][1]}`}>{KID_STATE[r.status][0]} · ฿ {money(r.amount)}</span><ul className="evidence-list">{r.reasons.map(x => <li key={x}>{x}</li>)}</ul></>}
+      <button type="button" className="secondary-button" onClick={()=>update(d=>({children:(d.children||[]).filter(x=>x.id!==c.id)}))}>ลบบุตรคนนี้</button>
+    </div>; })}
+    <button type="button" className="secondary-button" onClick={()=>update(d=>({children:[...(d.children||[]), newChild()], deductionFacts: d.deductionFacts || {}}))}>+ เพิ่มบุตร</button>
+  </div>;
   const DeductionsPage = () => <><Header title="ตรวจสอบค่าลดหย่อนภาษี" subtitle={`จัดตามหมวด สำหรับปีภาษี ${taxYear}`} icon={Gift}/><DemoBanner/>
     <div className="notice"><ShieldCheck size={20}/><div><strong>เลือกแล้ว ≠ ได้สิทธิ</strong><p>การติ๊กเลือกไม่ได้แปลว่าใช้สิทธิได้ ระบบจะนับยอดเมื่อคุณตอบ “ใช่” ครบทุกเงื่อนไขเท่านั้น ถ้ามีข้อใด “ไม่แน่ใจ” จะยังไม่นับ</p></div></div>
     {RuleSourceBox()}
     {DEDUCTION_GROUPS.map(g => { const items = DEDUCTION_ITEMS.filter(i => i.group === g.id); if (!items.length) return null; return <div key={g.id} style={{marginTop:18}}><div className="section-title" style={{marginTop:0}}><div><h2>{g.title}</h2></div></div><div className="deduction-grid">
       {items.map(item => { const on = item.auto || selectedDeductions.includes(item.name); const val = deductionAmounts[item.name] ?? ''; const err = on && !item.auto ? validateAmount(val) : null; const state = item.auto ? 'counted' : summary.deductionStatus[item.name];
         return <div className="deduction-card" key={item.name}>
-          <div className="deduction-row"><label className="check-label"><input type="checkbox" checked={on} disabled={item.auto} onChange={e=>{const c=e.target.checked;update(d=>({selectedDeductions:c?[...d.selectedDeductions,item.name]:d.selectedDeductions.filter(n=>n!==item.name)}));}}/><span><strong>{item.name}</strong></span></label>{!item.auto && <input className="amount-input" aria-label={`จำนวนเงิน ${item.name} (บาท)`} aria-invalid={!!err} disabled={!on} type="number" inputMode="numeric" min="0" placeholder="0" value={val} onChange={e=>{const v=e.target.value;update(d=>({deductionAmounts:{...d.deductionAmounts,[item.name]:v}}));}}/>}</div>
+          <div className="deduction-row"><label className="check-label"><input type="checkbox" checked={on} disabled={item.auto} onChange={e=>{const c=e.target.checked;update(d=>({selectedDeductions:c?[...d.selectedDeductions,item.name]:d.selectedDeductions.filter(n=>n!==item.name)}));}}/><span><strong>{item.name}</strong></span></label>{!item.auto && !FAMILY.includes(item.name) && <input className="amount-input" aria-label={`จำนวนเงิน ${item.name} (บาท)`} aria-invalid={!!err} disabled={!on} type="number" inputMode="numeric" min="0" placeholder="0" value={val} onChange={e=>{const v=e.target.value;update(d=>({deductionAmounts:{...d.deductionAmounts,[item.name]:v}}));}}/>}</div>
           {err && <small className="field-error" role="alert">{err}</small>}
           <small className="field-hint">{item.plain}</small>
           <small className="field-hint">วงเงิน: {item.limitText} <span className={`rule-badge ${st(item.limitStatus)}`}>{STATUS_LABEL[st(item.limitStatus)]}</span></small>
           {!item.auto && <small className="field-hint">เงื่อนไข: <span className={`rule-badge ${st(item.conditionsStatus)}`}>{STATUS_LABEL[st(item.conditionsStatus)]}</span></small>}
           {on && !item.auto && <>
-            {item.facts.map(fq => <div key={fq.id} className="q-block"><strong>{fq.text}</strong><div className="q-options">{FACT_OPTS.map(([v,l]) => <button type="button" key={v} className={facts[item.name]?.[fq.id] === v ? 'on' : ''} aria-pressed={facts[item.name]?.[fq.id] === v} onClick={() => setFact(item.name, fq.id, v)}>{l}</button>)}</div></div>)}
+            {item.name === 'บุตร' ? ChildrenForm() : item.facts.map(fq => <div key={fq.id} className="q-block"><strong>{fq.text}</strong><div className="q-options">{FACT_OPTS.map(([v,l]) => <button type="button" key={v} className={facts[item.name]?.[fq.id] === v ? 'on' : ''} aria-pressed={facts[item.name]?.[fq.id] === v} onClick={() => setFact(item.name, fq.id, v)}>{l}</button>)}</div></div>)}
+            {item.name === 'บิดามารดา' && <label className="q-block"><strong>จำนวนบิดามารดาที่เข้าเงื่อนไขทุกข้อ (รวมของคู่สมรสได้เมื่อคู่สมรสไม่มีเงินได้)</strong><select aria-label="จำนวนบิดามารดา" value={facts[item.name]?.count ?? ''} onChange={e=>setFact(item.name,'count',e.target.value)}><option value="">เลือกจำนวน</option>{[1,2,3,4].map(n=><option key={n} value={n}>{n} คน</option>)}</select></label>}
+            {FAMILY.includes(item.name) && <small className="field-hint">ยอดที่ระบบคำนวณให้: <strong>฿ {money(state === 'counted' ? (summary.appliedDeductions?.[item.name] ?? 0) : 0)}</strong> (ไม่ต้องกรอกยอดเอง)</small>}
             {state && <span className={`state-chip ${STATE_LABEL[state][1]}`}>{STATE_LABEL[state][0]}</span>}
             <div className="q-block"><strong>หลักฐาน/ข้อมูลที่ควรตรวจ</strong><ul className="evidence-list">{item.evidence.map(e => <li key={e}>{e}</li>)}</ul><small className="field-hint">ไม่ต้องอัปโหลดเอกสารในต้นแบบนี้</small></div>
           </>}
