@@ -9,4 +9,6 @@
 - [ ] Parts 6-9 (7A-7D): waiting for reference screenshots from user
 - [ ] Part 10 (live AI chat): on hold per prompt set
 - [x] Part 1 code from part1-code.zip (tax.ts, tax-rules.ts, tax-data.tsx, tests)
+- [x] Deductions upgrade: per-child facts, computed family amounts, counted/pending summary
+- [ ] Deductions: disability/incapacity category (not yet added)
 - [x] Prompt 6: current-data reports, conditional document checklist, honest printing, and empty/incomplete/changed/error flow tests

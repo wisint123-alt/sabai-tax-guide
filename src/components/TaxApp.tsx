@@ -253,6 +253,11 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
           </>}
         </div>; })}
     </div></div>; })}
+    {(() => { const names = [...DEDUCTION_ITEMS.filter(i => i.auto).map(i => i.name), ...selectedDeductions.filter(n => !DEDUCTION_ITEMS.find(i => i.name === n)?.auto)]; const grp = { counted: [], pending: [], ineligible: [] }; names.forEach(n => { const s = DEDUCTION_ITEMS.find(i => i.name === n)?.auto ? 'counted' : (summary.deductionStatus[n] || 'pending'); (grp[s] || grp.pending).push(n); }); return <div className="panel" style={{marginTop:18}}><h3>สรุปค่าลดหย่อนที่เลือก</h3>
+      <div className="q-block"><strong>นับแล้ว</strong>{grp.counted.length ? <ul className="evidence-list">{grp.counted.map(n => <li key={n}>{n} · ฿ {money(summary.appliedDeductions?.[n] ?? Number(deductionAmounts[n] || 0))}</li>)}</ul> : <small className="field-hint">ยังไม่มี</small>}</div>
+      <div className="q-block"><strong>รอตรวจสอบเพิ่มเติม (ยังไม่นับ)</strong>{grp.pending.length ? <ul className="evidence-list">{grp.pending.map(n => <li key={n}>{n}</li>)}</ul> : <small className="field-hint">ไม่มี</small>}</div>
+      {grp.ineligible.length > 0 && <div className="q-block"><strong>ไม่เข้าเงื่อนไข</strong><ul className="evidence-list">{grp.ineligible.map(n => <li key={n}>{n}</li>)}</ul></div>}
+      <small className="field-hint">ตัวอย่างเพื่อทดลองระบบ — ยังไม่ยืนยันความถูกต้องทางภาษี</small></div>; })()}
     <div className="sticky-summary"><div><small>ค่าลดหย่อนที่นับแล้ว · รอยืนยันอีก ฿ {money(summary.pendingDeductionPotential)}</small><strong>฿ {money(deductionTotal)}</strong></div><button className="primary-button" onClick={()=>go('calculator')}>ดูตัวอย่างคำนวณ <ArrowRight size={16}/></button></div>
   </>;
 
