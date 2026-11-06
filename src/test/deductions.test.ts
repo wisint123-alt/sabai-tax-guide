@@ -49,3 +49,13 @@ describe("calculator uses computed family amounts", () => {
     expect(r.deductionTotal).toBe(60000); expect(r.deductionStatus["บุตร"]).toBe("pending");
   });
 });
+
+import { computeSummary as cs2 } from "@/lib/tax";
+describe("disability deduction", () => {
+  it("is never counted while its limit is unverified", () => {
+    const n = "อุปการะผู้พิการหรือทุพพลภาพ";
+    const r = cs2({ taxYear: "2568", monthlySalary: "420000", bonus: "0", otherIncome: "0", selectedDeductions: [n], deductionAmounts: { [n]: "60000" }, deductionFacts: { [n]: { card: "yes", inc: "yes", care: "yes" } } });
+    expect(r.deductionStatus[n]).toBe("pending");
+    expect(r.deductionTotal).toBe(60000);
+  });
+});
