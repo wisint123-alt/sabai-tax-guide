@@ -157,6 +157,7 @@ function computeCore(d: SummaryInput) {
       const ev = evaluateDeduction(n, d.deductionFacts[n]);
       state = ev === "eligible" ? "counted" : ev === "ineligible" ? "ineligible" : "pending";
     }
+    if (n === "อุปการะผู้พิการหรือทุพพลภาพ" && state === "counted") state = "pending"; // limit not yet verified: never counted
     deductionStatus[n] = state;
     if (d.deductionFacts && n === "บิดามารดา" && amt <= 0 && state === "counted") state = "pending"; // count not answered
     deductionStatus[n] = state;
