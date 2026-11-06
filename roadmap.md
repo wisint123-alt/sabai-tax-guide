@@ -1,14 +1,19 @@
 # Roadmap
-- [x] Build 8-page Thai demo tax assistant UI (home, personal, income, deductions, calculator, chat, documents, summary)
-- [ ] Later: connect real AI + database (user said not yet)
-- [x] Prompt 1A: tax-rules.ts
-- [x] Prompt 1B: tax-data.tsx
-- [x] Prompt 1C: tax.ts
-- [x] AI step explanations on calculator (AI Gateway, explain only)
-- [x] Prompt 5A demo chat with sources + guard
-- [ ] Parts 6-9 (7A-7D): waiting for reference screenshots from user
-- [x] Part 10 live AI chat connected
-- [x] Part 1 code from part1-code.zip (tax.ts, tax-rules.ts, tax-data.tsx, tests)
-- [x] Deductions upgrade: per-child facts, computed family amounts, counted/pending summary
-- [x] Deductions: disability category (shown, never counted until limit verified)
-- [x] Prompt 6: current-data reports, conditional document checklist, honest printing, and empty/incomplete/changed/error flow tests
+- [x] Build Thai demo tax assistant UI, routes, validation, browser storage
+- [x] Tax rules file, data model, deterministic engine + tests (part 1)
+- [x] Calculator steps + AI explanations (explain only)
+- [x] AI Tax Chat live via AI Gateway with reviewed sources + demo fallback
+- [x] Deductions: question-based, per-child, counted/pending/ineligible summary, disability (never counted until verified)
+- [x] Reports from current data, conditional checklist, honest printing
+- [ ] Parts 7A-7D: waiting for reference screenshots from user
+
+## Complete Product Development doc (modules 1-8)
+- [x] 1 Income 40(1)-40(8), multiple sources, withholding, expenses
+- [~] 2 Deductions: spouse/parents/insurance still partly typed amounts; duplicate-prevention check needed
+- [~] 3 Engine: tax credits beyond withholding not supported; expected values need qualified reviewer
+- [x] 4 AI assistant (sources cover 2568 only)
+- [x] 5 Document checklist with tracking
+- [ ] 6 Export: PDF/Excel not implemented (print only)
+- [ ] 7 Accounts & privacy: needs user decision (Lovable Cloud login) — blocked
+- [ ] 8 Admin rule management (reviewer, change history): needs accounts — blocked
+- [ ] Human review of tax rules, security (OWASP ASVS), PDPA before production — outside agent control
