@@ -1,6 +1,8 @@
 import type { IncomeSource } from "@/lib/tax-rules";
 import type { Child } from "@/lib/deductions";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 
 export type ChatMessage = { role: "assistant" | "user"; text: string };
 
@@ -79,7 +81,11 @@ type Ctx = {
   update: (p: Patch, markUser?: boolean) => void;
   loadSample: () => void;
   clearAll: () => void;
+  user: { id: string; email: string | null } | null;
+  cloud: CloudStatus;
+  deleteCloudData: () => Promise<boolean>;
 };
+export type CloudStatus = "off" | "loading" | "saving" | "saved" | "error";
 
 const TaxCtx = createContext<Ctx | null>(null);
 
@@ -109,6 +115,63 @@ export function TaxDataProvider({ children }: { children: ReactNode }) {
     }
   }, [data, hydrated]);
 
+  // ---- Account sync (Lovable Cloud). Guests keep browser-only storage. ----
+  const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
+  const [cloud, setCloud] = useState<CloudStatus>("off");
+  const cloudReady = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getUser().then(({ data: u }) => { if (alive && u.user) setUser({ id: u.user.id, email: u.user.email ?? null }); });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      if (event === "SIGNED_OUT") {
+        cloudReady.current = false; setCloud("off"); setUser(null);
+        setData(sampleData()); // don't leave the account's data on a shared device
+        return;
+      }
+      if (session?.user) setUser((p) => (p?.id === session.user.id ? p : { id: session.user.id, email: session.user.email ?? null }));
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    let alive = true;
+    cloudReady.current = false;
+    setCloud("loading");
+    (async () => {
+      const { data: row, error } = await supabase.from("tax_records").select("data").eq("user_id", user.id).maybeSingle();
+      if (!alive) return;
+      if (error) { setCloud("error"); return; }
+      const saved = row?.data as Partial<TaxData> | undefined;
+      if (saved && saved.version === 1) setData({ ...sampleData(), ...saved });
+      cloudReady.current = true;
+      setCloud("saved");
+    })();
+    return () => { alive = false; };
+  }, [hydrated, user]);
+
+  useEffect(() => {
+    if (!user || !cloudReady.current) return;
+    setCloud("saving");
+    const t = setTimeout(async () => {
+      const { error } = await supabase.from("tax_records").upsert({ user_id: user.id, data: data as unknown as Json, updated_at: new Date().toISOString() });
+      setCloud(error ? "error" : "saved");
+    }, 800);
+    return () => clearTimeout(t);
+  }, [data, user]);
+
+  const deleteCloudData = useCallback(async () => {
+    if (!user) return false;
+    const { error } = await supabase.from("tax_records").delete().eq("user_id", user.id);
+    if (error) return false;
+    cloudReady.current = false;
+    setData(emptyData());
+    setTimeout(() => { cloudReady.current = false; }, 0);
+    setCloud("off");
+    return true;
+  }, [user]);
+
   const update = useCallback((p: Patch, markUser = true) => {
     setData((d) => {
       const patch = typeof p === "function" ? p(d) : p;
@@ -118,7 +181,7 @@ export function TaxDataProvider({ children }: { children: ReactNode }) {
 
   return (
     <TaxCtx.Provider
-      value={{ data, hydrated, update, loadSample: () => setData(sampleData()), clearAll: () => setData(emptyData()) }}
+      value={{ data, hydrated, update, loadSample: () => setData(sampleData()), clearAll: () => setData(emptyData()), user, cloud, deleteCloudData }}
     >
       {children}
     </TaxCtx.Provider>
