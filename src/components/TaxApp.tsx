@@ -84,7 +84,9 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const [thinking, setThinking] = useState(false);
   const [chatError, setChatError] = useState('');
   const [chatMode, setChatMode] = useState('unknown');
-  const { data, update, loadSample, clearAll } = useTaxData();
+  const { data, update, loadSample, clearAll, user, cloud, deleteCloudData } = useTaxData();
+  const cloudLabel = { off: 'ไม่ได้ซิงก์', loading: 'กำลังโหลดจากบัญชี…', saving: 'กำลังบันทึก…', saved: 'บันทึกในบัญชีแล้ว', error: 'บันทึกไม่สำเร็จ ลองใหม่ภายหลัง' }[cloud];
+  const signOut = async () => { const { supabase } = await import('@/integrations/supabase/client'); await supabase.auth.signOut(); };
   const { taxYear, userType, monthlySalary, bonus, otherIncome, selectedDeductions, deductionAmounts, messages, showDemo, documentChecks, source } = data;
   const chatInput = data.chatDraft;
   const setChatInput = v => update({ chatDraft: v }, false);
@@ -135,6 +137,7 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
     <div className="sidebar-bottom">
       <div className="security-note"><ShieldCheck size={20}/><div><strong>ออกแบบโดยคำนึงถึงความปลอดภัย</strong><small>ต้นแบบนี้ใช้ข้อมูลจำลองเท่านั้น</small></div></div>
       <button className="nav-item" onClick={() => go('settings')}><Settings size={18}/><span>ตั้งค่า</span></button>
+      {user ? <button className="nav-item" onClick={signOut}><span>ออกจากระบบ</span></button> : <Link to="/auth" className="nav-item" onClick={() => setMobileNav(false)}><span>เข้าสู่ระบบ / สมัคร</span></Link>}
     </div>
   </aside>;
 
@@ -295,7 +298,7 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
 
   const ReportsPage = () => <><Header title="รายงานและเอกสาร" subtitle="ดูรายการข้อมูลและเอกสารที่ควรตรวจสอบก่อนยื่นแบบ" icon={FileText}/><DemoBanner/><TaxReports result={summary}/></>;
 
-  const SettingsPage = () => <><Header title="ตั้งค่า" subtitle="ตัวเลือกทั่วไปสำหรับต้นแบบ" icon={Settings}/><div className="panel settings-panel"><div className="setting-row"><div><strong>แสดงคำเตือนโหมดต้นแบบ</strong><small>เตือนว่าข้อมูลและผลคำนวณเป็นตัวอย่าง</small></div><input type="checkbox" aria-label="แสดงคำเตือนโหมดต้นแบบ" checked={showDemo} onChange={e=>setShowDemo(e.target.checked)}/></div><div className="setting-row"><div><strong>ปีภาษีที่เลือก</strong><small>ใช้แสดงในหน้าสรุป ยังไม่เปลี่ยนสูตรคำนวณ</small></div><select aria-label="ปีภาษี" value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569 (ต้องตรวจสอบกฎที่ใช้)</option></select></div><div className="setting-row"><div><strong>ข้อมูลที่ใช้อยู่: {sourceLabel}</strong><small>ข้อมูลเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ได้ส่งไปที่ใด</small></div></div><div className="form-actions"><button className="secondary-button" onClick={()=>{ if(window.confirm('แทนที่ข้อมูลทั้งหมดด้วยข้อมูลตัวอย่าง?')) loadSample(); }}>โหลดข้อมูลตัวอย่าง</button><button className="secondary-button" onClick={()=>{ if(window.confirm('ล้างข้อมูลทั้งหมดในเครื่องนี้?')) clearAll(); }}>ล้างข้อมูลทั้งหมด</button></div></div></>;
+  const SettingsPage = () => <><Header title="ตั้งค่า" subtitle="ตัวเลือกทั่วไปสำหรับต้นแบบ" icon={Settings}/><div className="panel settings-panel"><div className="setting-row"><div><strong>แสดงคำเตือนโหมดต้นแบบ</strong><small>เตือนว่าข้อมูลและผลคำนวณเป็นตัวอย่าง</small></div><input type="checkbox" aria-label="แสดงคำเตือนโหมดต้นแบบ" checked={showDemo} onChange={e=>setShowDemo(e.target.checked)}/></div><div className="setting-row"><div><strong>ปีภาษีที่เลือก</strong><small>ใช้แสดงในหน้าสรุป ยังไม่เปลี่ยนสูตรคำนวณ</small></div><select aria-label="ปีภาษี" value={taxYear} onChange={e=>setTaxYear(e.target.value)}><option value="2568">2568</option><option value="2569">2569 (ต้องตรวจสอบกฎที่ใช้)</option></select></div><div className="setting-row"><div><strong>ข้อมูลที่ใช้อยู่: {sourceLabel}</strong><small>{user ? 'ข้อมูลบันทึกในบัญชีของคุณและในเบราว์เซอร์นี้' : 'ข้อมูลเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ได้ส่งไปที่ใด'}</small></div></div><div className="setting-row"><div><strong>บัญชี: {user ? (user.email || 'เข้าสู่ระบบแล้ว') : 'ยังไม่ได้เข้าสู่ระบบ'}</strong><small>{user ? cloudLabel : 'ไม่บังคับ — เข้าสู่ระบบเพื่อเปิดข้อมูลจากเครื่องอื่น'}</small></div>{user ? <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-button" onClick={signOut}>ออกจากระบบ</button><button className="secondary-button" onClick={async()=>{ if(window.confirm('ลบข้อมูลภาษีที่บันทึกในบัญชีถาวร?')) window.alert((await deleteCloudData()) ? 'ลบข้อมูลในบัญชีแล้ว' : 'ลบไม่สำเร็จ ลองใหม่อีกครั้ง'); }}>ลบข้อมูลในบัญชี</button></div> : <Link to="/auth" className="secondary-button">เข้าสู่ระบบ</Link>}</div><div className="form-actions"><button className="secondary-button" onClick={()=>{ if(window.confirm('แทนที่ข้อมูลทั้งหมดด้วยข้อมูลตัวอย่าง?')) loadSample(); }}>โหลดข้อมูลตัวอย่าง</button><button className="secondary-button" onClick={()=>{ if(window.confirm('ล้างข้อมูลทั้งหมดในเครื่องนี้?')) clearAll(); }}>ล้างข้อมูลทั้งหมด</button></div></div></>;
 
   const pageMap = { home: HomePage(), income: IncomePage(), deductions: DeductionsPage(), calculator: CalculatorPage(), expenses: ExpensesPage(), chat: ChatPage(), reports: ReportsPage(), settings: SettingsPage() };
   const titles = {home:'หน้าแรก',income:'กรอกข้อมูลรายได้',deductions:'ค่าลดหย่อนภาษี',calculator:'คำนวณภาษี',expenses:'จัดการรายได้-ค่าใช้จ่าย',chat:'AI Tax Chat',reports:'รายงานและเอกสาร',settings:'ตั้งค่า'};
