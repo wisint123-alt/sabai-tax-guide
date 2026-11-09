@@ -14,6 +14,6 @@
 - [x] 4 AI assistant (sources cover 2568 only)
 - [x] 5 Document checklist with tracking
 - [ ] 6 Export: PDF/Excel not implemented (print only)
-- [ ] 7 Accounts & privacy: needs user decision (Lovable Cloud login) — blocked
+- [x] 7 Accounts: optional sign-in (email, Google, Lovable), cloud sync, sign-out, delete account data
 - [ ] 8 Admin rule management (reviewer, change history): needs accounts — blocked
 - [ ] Human review of tax rules, security (OWASP ASVS), PDPA before production — outside agent control
