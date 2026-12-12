@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "IBM Plex Sans Thai", system-ui, sans-serif;
+  --font-sans: "Noto Sans Thai", system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -35,29 +35,35 @@
 }
 
 :root {
-  --radius: 0.875rem;
-  --background: oklch(0.985 0.006 245);
-  --foreground: oklch(0.24 0.05 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.05 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.05 255);
-  --primary: oklch(0.52 0.19 255);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.025 245);
-  --secondary-foreground: oklch(0.35 0.12 255);
-  --muted: oklch(0.96 0.012 245);
-  --muted-foreground: oklch(0.5 0.04 255);
-  --accent: oklch(0.92 0.05 235);
-  --accent-foreground: oklch(0.3 0.12 255);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.96 0.06 85);
-  --warning-foreground: oklch(0.42 0.1 65);
-  --border: oklch(0.91 0.02 245);
-  --input: oklch(0.89 0.025 245);
-  --ring: oklch(0.6 0.15 255);
-  --gradient-hero: linear-gradient(160deg, oklch(0.55 0.19 255), oklch(0.66 0.15 230));
+  --radius: 0.5rem;
+  --background: #F8F6F0;
+  --foreground: #35413C;
+  --card: #FFFFFF;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #A8C5B5;
+  --primary-foreground: var(--foreground);
+  --secondary: #DDE9DC;
+  --secondary-foreground: var(--foreground);
+  --muted: #F0F1EB;
+  --muted-foreground: #59655F;
+  --accent: #E9DDF2;
+  --accent-foreground: var(--foreground);
+  --destructive: #A13D42;
+  --destructive-foreground: var(--card);
+  --warning: #F5ECD7;
+  --warning-foreground: #735922;
+  --border: #E8EAE5;
+  --input: var(--border);
+  --ring: #628672;
+  --rose: #D9AFA8;
+  --secondary-tone: #858D87;
+  --primary-strong: #486653;
+  --danger-surface: #FAECEA;
+  --shadow-soft: 0 4px 18px color-mix(in srgb, var(--foreground) 4%, transparent);
+  --shadow-raised: 0 8px 28px color-mix(in srgb, var(--foreground) 8%, transparent);
+  --gradient-hero: var(--secondary);
 }
 
 @layer base {

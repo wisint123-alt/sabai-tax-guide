@@ -6,6 +6,8 @@ import "@/components/tax-app.css";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "ตั้งรหัสผ่านใหม่ — AI Tax Assistant" },
       { name: "description", content: "ตั้งรหัสผ่านใหม่สำหรับบัญชี AI Tax Assistant" },
       { property: "og:title", content: "ตั้งรหัสผ่านใหม่ — AI Tax Assistant" },

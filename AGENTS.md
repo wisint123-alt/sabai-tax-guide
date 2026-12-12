@@ -10,3 +10,5 @@
 <!-- LOVABLE:END -->
 - AI (Lovable AI Gateway) may only reword numbers already computed by src/lib/tax.ts; it never calculates tax. Why: tax results must stay deterministic and testable.
 - Reports derive their view from current TaxData and the calculator's computeSummary result; checklist checkmarks are scoped to the related facts and tax year. Why: prevent stale amounts and stale evidence confirmations without a second tax engine.
+
+- Visual redesigns change theme tokens and presentation only; preserve domain modules, handlers, bindings and storage formats so appearance cannot change tax behavior.

@@ -155,7 +155,7 @@ export function TaxDataProvider({ children }: { children: ReactNode }) {
     if (!user || !cloudReady.current) return;
     setCloud("saving");
     const t = setTimeout(async () => {
-      const { error } = await supabase.from("tax_records").upsert({ user_id: user.id, data: data as unknown as Json, updated_at: new Date().toISOString() });
+      const { error } = await supabase.from("tax_records").upsert({ user_id: user.id, data: data as unknown as Exclude<Json, null>, updated_at: new Date().toISOString() });
       setCloud(error ? "error" : "saved");
     }, 800);
     return () => clearTimeout(t);
