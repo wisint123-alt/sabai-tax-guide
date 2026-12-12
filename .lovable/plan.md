@@ -1,91 +1,92 @@
-# Sabai Tax Guide: legal income classifications and safer tax workflow
+# Sabai Tax Guide — visual-only redesign
 
-## Scope and approval
-Update this existing project only. Modernize the existing workflow while retaining its blue-and-white identity, Thai typography, routes, navigation, working features and saved-data format. No source-code changes have been made for this request. Implementation starts only after approval.
+## Scope
+Apply the uploaded **Cute Minimal – Soft, Friendly & Modern** brief to the existing website. This replaces the earlier proposed classification/data-model/tax-rule changes for this task. Those changes will not be implemented.
 
-## Findings confirmed by inspection
-- `/income` already offers eight checkbox rows and multiple sources for 40(2)–40(8), but uses shortened titles. 40(1) uses separate annual salary/bonus fields rather than multiple employer records.
-- The source model currently stores `id`, `category`, `answers`, `gross`, `actualCost` and `withheld`; there are no source/payor or evidence-reference fields.
-- 40(3) currently groups goodwill, royalties and annuities into one answer. 40(4) groups interest, dividends and fund gains and permits exclusion with a generic yes/no choice, without subtype-specific eligibility checks.
-- Current questions redirect professional or business work to another category, but do not capture the full fact-based distinction requested. Legacy untyped other income defaults to 40(2) in the engine.
-- The engine computes estimates for the pending 2569 ruleset using 2568 values. Unclassified income is included without expenses. Deduction calculation does not consistently gate on rule/condition verification status; reports flag some pending conditions but still show amounts.
-- Reports already derive from current shared data and `computeSummary`; checklist identities depend on the related facts and year. Preserve this single-engine arrangement.
+Change how the website looks, not how it works. Preserve all existing content, fields, meanings, calculations, conditions, interactions and saved data. No new features, packages, integrations or database changes.
 
-## Official references and date handling
-All five supplied pages were read:
-- [Revenue Code, Section 40](https://www.rd.go.th/5937.html): legal classification wording, including 40(4)(ก)–(ฌ) and the contract-breach branches of 40(5).
-- [Forms entry page](https://www.rd.go.th/62292.html): currently presents 2569 forms, including PND.94 and its instructions, but does not list annual PND.90/91 instructions in the retrieved content.
-- [2568 forms](https://www.rd.go.th/67335.html): lists annual PND.90/91 and their instructions; page updated 17 July 2026.
-- [Filing guidance](https://www.rd.go.th/558.html): explains PND.90, PND.91 and half-year PND.94; page updated 13 February 2023. Do not treat older deadline information as a current-year extension announcement.
-- [Classification clarification](https://www.rd.go.th/62149.html): explicitly headed tax year 2563. Use its fact-based comparison tables as explanatory reference, not as proof of current-year rates or a universal freelance classification.
+## Inspection findings
+- Eight main pages share `src/components/TaxApp.tsx` and `src/components/tax-app.css`: home, income, deductions, calculator, expenses, chat, reports and settings.
+- Reports use `src/components/TaxReports.tsx`; sign-in and password-reset pages also import the shared stylesheet.
+- `src/styles.css` defines semantic theme tokens, but the dashboard stylesheet currently uses its own hardcoded blue colors, small text and gradients. Both must be coordinated for a consistent redesign.
+- Noto Sans Thai is already loaded through the root page head; keep it without installing a font package.
+- Existing responsive rules use desktop, 1100px, 800px and 480px breakpoints. Improve these layouts for long Thai labels and tablet widths rather than replacing the navigation system.
+- Income selections, family questionnaires, calculation steps, AI explanations, chat states, checklist tracking and account controls already have working handlers/data bindings in the source. These must remain unchanged; runtime behavior will be checked before and after the redesign.
 
-**Default:** retain the selected year. Use 2568 for annual calculations only after reviewing its annual instructions; keep 2569 annual calculations blocked until annual instructions are available and reviewed. The available 2569 half-year instructions do not authorize carrying forward annual rules. PND.94 guidance is informational in this scope, not a new half-year calculator.
+## 1. Establish the requested visual theme
+Define the supplied colors as semantic tokens in `src/styles.css` and reuse them throughout the dashboard stylesheet:
 
-Record each source's title, URL, applicable year/period, published/updated date when stated, actual review date, and precise rule/page reference. Never invent an effective date or promote every item because its source is official.
+| Role | Requested color |
+| --- | --- |
+| Main background | Warm cream `#F8F6F0` |
+| Main accent | Soft sage `#A8C5B5` |
+| Secondary accent | Pale green `#DDE9DC` |
+| Soft highlight | Lavender `#E9DDF2` |
+| Small decorative accent | Soft rose `#D9AFA8` |
+| Main text | `#35413C` |
+| Secondary tone | `#858D87` |
+| Input surfaces | White `#FFFFFF` |
+| Borders | `#E8EAE5` |
 
-## 1. Legal category selector and modern presentation
-Make `/income` prominently titled **ประเภทเงินได้พึงประเมิน**. Replace the cramped rows with accessible multi-select cards/rows, each opening its detail section:
-1. มาตรา 40(1) เงินได้เนื่องจากการจ้างแรงงาน
-2. มาตรา 40(2) เงินได้เนื่องจากหน้าที่หรือตำแหน่งงานที่ทำ หรือจากการรับทำงานให้
-3. มาตรา 40(3) ค่าแห่งกู๊ดวิลล์ ค่าแห่งลิขสิทธิ์หรือสิทธิอย่างอื่น เงินรายปีจากพินัยกรรม/นิติกรรม/คำพิพากษาตามเงื่อนไขกฎหมาย
-4. มาตรา 40(4) ดอกเบี้ย เงินปันผล และผลประโยชน์จากการลงทุนตามที่กฎหมายกำหนด
-5. มาตรา 40(5) เงินหรือประโยชน์จากการให้เช่าทรัพย์สิน และการผิดสัญญาเช่าซื้อ/ซื้อขายเงินผ่อนตามกฎหมาย
-6. มาตรา 40(6) เงินได้จากวิชาชีพอิสระตามกฎหมาย
-7. มาตรา 40(7) เงินได้จากการรับเหมาที่ผู้รับเหมาต้องจัดหาสัมภาระในส่วนสำคัญนอกจากเครื่องมือ
-8. มาตรา 40(8) เงินได้จากธุรกิจ การพาณิชย์ เกษตร อุตสาหกรรม ขนส่ง หรือกิจการ/การอื่นที่ไม่เข้าประเภทก่อนหน้า ตามเงื่อนไขกฎหมาย
+Use cream as the backdrop, white for inputs, sage/pale green for actions and selected states, and lavender/rose sparingly. Avoid strong gradients, dark backgrounds and heavy shadows. Use subtle borders, restrained rounded corners and gentle focus/hover states. Keep warning/error states unmistakable.
 
-Each detail section shows plain Thai explanation, the requested examples, subtype questions, source/payor alias, annual gross amount, withholding and relevant evidence prompts. Use fictional aliases and evidence status/reference descriptions only; no IDs, bank details or uploads.
+**Accessibility:** use dark main text on pastel buttons, not white text on sage. Check contrast; where the supplied secondary tone is too light for essential small text, use a darker semantic text token while retaining the requested tone for nonessential visual accents. Do not shrink text to make it fit.
 
-Improve hierarchy, legibility, focus states, selection indicators and touch targets throughout the shared shell and affected income/calculator/report screens. Preserve other pages' features. Use semantic design tokens and existing controls, with unframed page sections, restrained blue accents and no government-form imitation. Stack long labels and detail fields on mobile; provide comfortable tablet layouts in both orientations.
+## 2. Restyle every existing page
+- **Shared navigation:** soft neutral sidebar/top bar, clear sage active state, readable labels, accessible focus and comfortable touch targets. Keep every destination and mobile-menu action.
+- **Home:** preserve headings, primary action, user-type choices and feature links. Make the existing introduction calmer, open and welcoming; simplify decorative robot treatment instead of adding new media or features.
+- **Income:** preserve all eight Section 40 options, source forms, annual amounts, follow-up questions and multi-selection behavior. Improve spacing, label wrapping, selection indicators and grouping without changing classification wording or decisions.
+- **Deductions:** preserve selections, amounts, child/parent forms, answer choices, eligibility states and totals. Improve category headings, repeated-item layouts and distinction between selected, pending and ineligible states.
+- **Calculator:** preserve all three calculation steps, output values, notices, blocked states and AI explanation actions. Emphasize totals with pale surfaces and readable, aligned financial figures.
+- **Expenses:** restyle existing rows and total only; do not change the data displayed or add accounting features.
+- **Chat:** soften existing message bubbles, suggestions, composer and source references. Preserve sending, limits, history, live/demo fallback, loading and error behavior.
+- **Reports/documents:** keep every report line, status, checklist item, checkbox action and print control. Improve totals, line wrapping and print readability without changing the report logic.
+- **Settings/accounts:** retain all settings, confirmation dialogs, sample/reset controls, sign-out and account-data actions. Apply the same theme to sign-in, registration, recovery and password-reset states; keep provider branding recognizable.
 
-## 2. Fact-based helper and distinct subtypes
-Add **ไม่แน่ใจว่าเป็นเงินได้มาตราใด?** with guided questions about employment control/payment, independent professional work, substantial materials beyond tools, and business operations/investment/staff/costs. Explain these are facts to review, not a score-based legal ruling. Ambiguous or conflicting answers remain **รอตรวจสอบ**. Offer a recommendation for user confirmation; never silently move a record or classify all freelance work as 40(2).
+## 3. Responsive and accessible presentation
+Verify desktop, iPad portrait/landscape and mobile layouts. Adjust grid tracks, content widths, stacking and wrapping so long Thai text and large figures stay readable.
 
-- 40(1): employment income, benefits, pensions and potentially special lump-sum payments remain distinguishable; unsupported special treatment stays pending.
-- 40(3): separate goodwill, copyright, other rights and annuities by their legal origin. Verify their different expense/tax treatments individually.
-- 40(4): expose legal subtypes for interest, profit distributions, shareholder bonuses, capital changes, mergers/liquidation, investment transfers and digital-asset income. Ask relevant origin/instrument and treatment facts. Distinguish included, separately taxed/final-tax, exempt and unresolved records. No automatic aggregation or exclusion and no assumed dividend credit.
-- 40(5): separate rental/property subtypes, subletting and the two contract-breach cases.
-- 40(6): list all six named professions separately, including fine arts; verify rates independently.
-- 40(7): distinguish substantial materials from tools/only labour without automatically sending labour-only work to 40(2).
-- 40(8): preserve business subtypes; enable an expense method only where the exact activity and selected-year rule are supported.
+- No horizontal page overflow, overlapping text or inaccessible controls.
+- Stack forms and summary layouts where needed without hiding any fields.
+- Keep the current mobile navigation and all Back/Next actions.
+- Make checklist rows, calculation rows and account controls fit small screens.
+- Use stable control dimensions and visible keyboard focus; respect reduced-motion preferences.
+- Preserve print content and existing print behavior.
 
-## 3. Verification gate and summaries
-Review the actual linked 2568 annual PDFs before changing/enabling numeric rules. Audit all rules reached by the chosen income/deductions: expense methods, shared caps, progressive brackets, alternative calculation, withholding, allowances and deduction eligibility.
+## Technical boundaries and affected files
+### Primary edits
+- `src/styles.css`: semantic palette, typography and shared theme roles.
+- `src/components/tax-app.css`: complete presentation refresh across main pages and account pages.
 
-Specific verification queue:
-- 40(3) rights versus annuity expenses and their separate cap; 40(4) exemptions/final-tax elections, dividend gross-up/credits, grouped elections and special investment/digital-asset treatments.
-- 40(5) subletting/contract breaches; 40(6) medical versus fine-arts rates (the existing catalog groups them together, while the older clarification distinguishes medical from other professions—resolve against selected-year instructions before enabling).
-- 40(7) materials criterion; 40(8) exact eligible flat-rate activities, actual-cost evidence and loss handling.
-- Combined 40(1)/(2) cap, alternative-tax conditions, withholding eligibility and special employment payments.
-- Every selected deduction's limits AND conditions, including family income-period wording, shared family claims, insurance/retirement caps, combined SSF/RMF handling, donations, social security and currently pending items.
+### Presentation-only edits, only if CSS cannot achieve the layout
+- `src/components/TaxApp.tsx`
+- `src/components/TaxReports.tsx`
+- `src/routes/auth.tsx`
+- `src/routes/reset-password.tsx`
 
-A verified numerical limit alone must not authorize an unreviewed eligibility rule. Pending deductions stay visible but are not counted. Unresolved income/tax treatment or an unreviewed required rule blocks the complete tax estimate and pay/refund figure rather than producing a misleading partial total. Preserve entered gross figures and show specific pending reasons. Never display a blocked estimate as zero tax due.
+Limit these edits to class names and noninteractive layout wrappers. Preserve props, state, conditional rendering, event handlers, callbacks, input attributes, data bindings, field labels and button actions. Do not replace working components with mockups or introduce duplicate components.
 
-Use the same legal labels in income, expenses, calculator and reports. Show per-category included amounts and separately listed excluded/pending records. Explain PND.91 for qualifying 40(1)-only income, PND.90 as the general annual form, and potential PND.94 obligations for qualifying January–June 40(5)–40(8) income. Distinguish guidance from a determination of filing obligation; annual totals alone cannot determine half-year liability.
+Inspect content-route metadata before finishing; retain unique app-specific titles/descriptions and complete missing social metadata only. No route changes or `index.html` edits.
 
-Keep the visible prototype warning and “not an official tax return” notice. AI only explains deterministic results; it does not classify conclusively, calculate tax or change rules.
+### Must remain untouched
+- `src/lib/tax.ts`, `src/lib/tax-rules.ts`, `src/lib/deductions.ts`.
+- `src/lib/tax-data.tsx`, `src/lib/tax-report.ts`, classification/source catalogs and other domain logic.
+- AI/server functions, auth logic, cloud clients, storage keys/formats, database schemas, APIs, year configurations and integrations.
+- Existing tax tests and their expected numeric results: do not change expectations to conceal a regression.
 
-## Technical details and affected files
-- `src/lib/tax-rules.ts`: canonical legal labels, subtype/question catalog, resolution and rule dependencies/verification.
-- `src/lib/tax-sources.ts`: separate legal/content sources from tax-year numerical rule references.
-- `src/lib/tax-data.tsx`: additive optional fields/default normalization only. Keep version 1, storage key, category/source IDs, existing salary/bonus fields and cloud JSON format unchanged.
-- New `src/lib/income.ts`: browser-safe normalization and classification helpers; preserve legacy records and mark coarse answers for review, without discarding amounts or guessing subtypes.
-- New focused `src/components/TaxIncome.tsx`: typed selector, helper and source editor; integrate with `src/components/TaxApp.tsx` without rewriting unrelated modules.
-- `src/lib/tax.ts`: verified dependency gating, multiple 40(1) source accounting and per-category results. Keep the legacy salary/bonus block as an explicit existing record; additional employers are additional records, never copied or double-counted.
-- `src/lib/deductions.ts`: only corrections/gating supported by the reviewed instructions.
-- `src/lib/tax-report.ts`, `src/components/TaxReports.tsx`: current-data inclusion ledger, shared blocked state, form guidance and evidence prompts.
-- `src/components/tax-app.css`, `src/styles.css`: token-based presentation and responsive refinements.
-- `src/routes/income.tsx` and content-route metadata: update income title/description; retain unique page metadata and add missing social metadata types/cards without changing paths.
-- Tests: add `src/test/income.test.ts`; update affected tax, calculator, deduction, source, report and routing tests. Update `AGENTS.md` and `roadmap.md` with this work after approval.
+After approval, record the visual-only task in `roadmap.md` and the presentation boundary in project guidance. No roadmap/source changes are made while this plan awaits approval.
 
-No new packages, database migrations, storage architecture changes, auth changes or AI-provider changes are planned. Do not widen live chat source coverage automatically merely because new content references are registered.
+## 4. Before/after validation
+1. Capture baseline pages and calculation outputs using fictional test data before editing. Use the same data after redesign.
+2. Run existing tax, deduction, calculator, report and routing tests unchanged; compare actual results, not just appearance.
+3. Exercise navigation, all eight income selections, multiple sources, guided answers, deduction inputs, calculation/report updates and checklist tracking.
+4. Check input focus/retention and refresh persistence without clearing the user's existing saved data. Use isolated browser contexts and a test account for account save/readback checks where available.
+5. Verify chat sends and AI explanations retain their existing behavior; report service-related limitations rather than changing their logic.
+6. Check sign-in form modes, account/settings controls and password-reset presentation without deleting the user's records or resetting their credentials.
+7. Capture and inspect desktop, iPad portrait/landscape and mobile screenshots; check overflow, long labels, focus states, contrast and print layout.
+8. Review the preview's build-error report and fresh browser errors. Report only checks actually performed.
 
-## Validation and delivery
-- Test backward-compatible loading of legacy/demo/empty records, existing annual salary plus multiple employers, multiple categories, reclassification without data loss and no double counting.
-- Test ambiguous service facts, distinct 40(3)/40(4) subtypes, valid/invalid separate-tax choices, excluded withholding and rule/year gates; pending deductions cannot change final totals.
-- Use expected tax values calculated independently from reviewed guidance, never generated by the function under test. Document unresolved legal cases rather than fabricate expected values.
-- Run relevant existing/new tests, then check the preview's build-error report; do not claim unrun tests passed.
-- Exercise input → deduction → calculator → report with fictional data, edit values, refresh and verify consistency. Check guest persistence and cloud save/readback with a test account where available, without touching the user's records.
-- Verify desktop, iPad portrait/landscape and 375px mobile: all eight labels readable, no overflow/overlap, keyboard access, working Back/Next and detail controls.
+## Deliverable and exclusions
+Deliver a consistent cream-and-sage visual redesign across all existing pages, with a changed-files list, before/after calculation comparisons and actual test results.
 
-Deliver a concise changed-files list, actual tests performed, verified rules/source references and remaining pending treatments. Tax/legal expert review remains necessary before production use.
+No tax corrections, new legal classifications/subtypes, new fields, filing guidance, export features, admin tools or architecture changes are included. If a visual improvement requires a business-logic change, keep the current behavior and report the limitation instead.
