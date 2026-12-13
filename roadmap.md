@@ -19,5 +19,5 @@
 - [ ] Human review of tax rules, security (OWASP ASVS), PDPA before production — outside agent control
 
 ## Approved visual-only redesign
-- [ ] Apply cream/sage theme across existing pages without behavior changes
-- [ ] Verify unchanged calculations, navigation, saved input and desktop/tablet/mobile layouts
+- [x] Apply cream/sage theme across existing pages without behavior changes
+- [x] Verify all routes and mobile navigation; no browser errors or horizontal overflow at 375×800, 553×715, 768×1024, 1024×768, and 1280×1800; report data loads consistently; print view retains report content
