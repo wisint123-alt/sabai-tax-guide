@@ -20,7 +20,8 @@ import {
   ChartNoAxesCombined, ShieldCheck, Users, BriefcaseBusiness, Store,
   Laptop, ChevronRight, ChevronLeft, ArrowRight, ArrowUpRight, Send,
   CheckCircle2, CircleHelp, Download, Sparkles, Menu, X, HeartPulse,
-  BookOpenCheck, ClipboardList, Landmark, FileCheck2, Lightbulb, LockKeyhole
+  BookOpenCheck, ClipboardList, Landmark, FileCheck2, Lightbulb, LockKeyhole,
+  Coins, Leaf, Heart, ArrowDown, UserRound
 } from 'lucide-react';
 
 const navItems = [
@@ -102,6 +103,10 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
   const sourceLabel = source === 'sample' ? 'ข้อมูลตัวอย่าง' : source === 'empty' ? 'ยังไม่มีข้อมูล' : 'ข้อมูลของคุณ (ในเครื่องนี้)';
 
   const go = (id) => { setMobileNav(false); navigate({ to: PATHS[id] || '/' }); window.scrollTo({ top: 0 }); };
+  const scrollHome = (id) => {
+    const target = document.getElementById(id);
+    target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
   const sendChat = (text = chatInput) => {
     const q = String(text).trim();
     if (thinking) return;
@@ -148,18 +153,56 @@ export default function TaxApp({ page = 'home' }: { page?: string }) {
 
   const DemoBanner = () => showDemo && <div className="demo-banner"><CircleHelp size={18}/><span><strong>โหมดต้นแบบ:</strong> ข้อมูลและผลลัพธ์เป็นตัวอย่าง ยังไม่ใช่คำแนะนำหรือผลคำนวณสำหรับยื่นภาษีจริง</span><button aria-label="ปิดข้อความ" onClick={() => setShowDemo(false)}><X size={16}/></button></div>;
 
-  const HomePage = () => <><div className="hero-card">
-    <div className="hero-copy"><span className="pill"><Sparkles size={14}/> TAX MADE SIMPLE</span><h2>เรื่องภาษี<br/><em>ให้เราเป็นผู้ช่วยคุณ</em></h2><p>เข้าใจรายได้ ตรวจสอบค่าลดหย่อน และเรียนรู้เรื่องภาษีได้ง่ายขึ้นในที่เดียว</p><button className="primary-button" onClick={() => go('income')}>เริ่มต้นใช้งาน <ArrowRight size={17}/></button><div className="hero-trust"><span><ShieldCheck size={15}/> แหล่งอ้างอิงทางการ (เร็ว ๆ นี้)</span><span><BookOpenCheck size={15}/> อธิบายทีละขั้น</span></div></div>
-    <div className="hero-art"><div className="orbit orbit-one"></div><div className="orbit orbit-two"></div><div className="hero-robot"><Robot/></div><div className="floating-card float-top"><ShieldCheck size={18}/><span>ตรวจสอบสิทธิ</span></div><div className="floating-card float-bottom"><Calculator size={18}/><span>สรุปภาษีง่าย ๆ</span></div><div className="sparkle s1">✦</div><div className="sparkle s2">✧</div></div>
-  </div>
-  <div className="section-title"><div><h2>เลือกประเภทผู้ใช้งาน</h2><p>เริ่มจากลักษณะรายได้ของคุณ</p></div><span className="subtle-link">เลือกได้ภายหลัง</span></div>
-  <div className="user-grid">{userTypes.map(item => { const Icon = item.icon; return <button className={`user-card ${userType === item.id ? 'chosen' : ''}`} key={item.id} onClick={() => {setUserType(item.id); go('income')}}><span className={`icon-tile ${item.tint}`}><Icon size={23}/></span><strong>{item.title}</strong><small>{item.detail}</small><span className="card-arrow"><ArrowUpRight size={16}/></span></button>})}</div>
-  <div className="section-title"><div><h2>ผู้ช่วยของคุณทำอะไรได้บ้าง?</h2><p>เลือกฟังก์ชันเพื่อเริ่มต้นใช้งาน</p></div></div>
-  <div className="feature-grid">
-    {[{id:'deductions',icon:Gift,title:'ตรวจสอบค่าลดหย่อน',desc:'ตอบคำถามเพื่อเช็กสิทธิที่อาจเข้าเงื่อนไข'},{id:'calculator',icon:Calculator,title:'คำนวณภาษี',desc:'ดูตัวอย่างการคำนวณทีละขั้น'},{id:'chat',icon:MessageCircle,title:'ถาม AI เรื่องภาษี',desc:'ถามคำถามและดูคำตอบตัวอย่าง'},{id:'reports',icon:FileText,title:'เอกสารและรายงาน',desc:'ดูรายการเอกสารที่ควรเตรียม'}].map(f => {const Icon=f.icon;return <button className="feature-card" key={f.id} onClick={()=>go(f.id)}><span className="feature-icon"><Icon size={21}/></span><span><strong>{f.title}</strong><small>{f.desc}</small></span><ChevronRight size={17}/></button>})}
-  </div>
-  <div className="bottom-tip"><Lightbulb size={22}/><div><strong>เริ่มต้นง่าย ๆ ไม่ต้องรู้เรื่องภาษีมาก่อน</strong><p>ตอบคำถามตามจริง ระบบจะช่วยจัดระเบียบข้อมูลและอธิบายขั้นตอนให้เข้าใจง่ายขึ้น</p></div></div>
-  </>;
+  const HomePage = () => <div className="home-page">
+    <section className="home-hero" aria-labelledby="home-title">
+      <div className="home-hero-copy">
+        <span className="home-kicker"><Sparkles size={15}/> SABAI TAX GUIDE</span>
+        <h1 id="home-title">เรื่องภาษี ไม่ต้องปวดหัว</h1>
+        <p>เริ่มต้นจัดการภาษีของคุณได้ง่าย ๆ ทีละขั้นตอน</p>
+        <div className="home-hero-actions">
+          <button className="primary-button home-primary" onClick={() => go('income')}>เริ่มคำนวณภาษี <ArrowRight size={18}/></button>
+          <button className="secondary-button home-secondary" onClick={() => scrollHome('home-steps')}>ดูวิธีใช้งาน <ArrowDown size={16}/></button>
+        </div>
+        <div className="home-trust-row"><span><ShieldCheck size={16}/> ข้อมูลตัวอย่างเท่านั้น</span><span><BookOpenCheck size={16}/> เริ่มทีละขั้น</span></div>
+      </div>
+      <div className="home-illustration" role="img" aria-label="ภาพประกอบเอกสารตรวจสอบ เครื่องคิดเลข และเหรียญ">
+        <span className="illustration-leaf leaf-left"><Leaf size={31}/></span>
+        <span className="illustration-leaf leaf-right"><Leaf size={25}/></span>
+        <span className="illustration-heart"><Heart size={20} fill="currentColor"/></span>
+        <div className="illustration-paper"><div className="paper-heading"><FileCheck2 size={18}/><span>รายการตรวจสอบ</span></div><div className="paper-row"><CheckCircle2 size={15}/><i/></div><div className="paper-row"><CheckCircle2 size={15}/><i/></div><div className="paper-row"><CircleHelp size={15}/><i/></div><span className="paper-stamp"><CheckCircle2 size={22}/></span></div>
+        <div className="calculator-mascot"><Calculator size={43}/><span className="mascot-eyes"><i/><i/></span><span className="mascot-smile"/></div>
+        <div className="illustration-coins"><Coins size={40}/></div>
+        <span className="illustration-dot dot-one"/><span className="illustration-dot dot-two"/>
+      </div>
+    </section>
+
+    <nav className="home-stepper" id="home-steps" aria-label="ขั้นตอนการใช้งาน">
+      {[{label:'ข้อมูลของคุณ',action:()=>scrollHome('home-user-types')},{label:'รายได้',action:()=>go('income')},{label:'ค่าลดหย่อน',action:()=>go('deductions')},{label:'ตรวจสอบ',action:()=>go('calculator')},{label:'สรุปภาษี',action:()=>go('reports')}].map((step,index)=><button type="button" className={`home-step ${index===0?'active':''}`} aria-current={index===0?'step':undefined} key={step.label} onClick={step.action}><span className="home-step-number">{index+1}</span><span className="home-step-label">{step.label}</span></button>)}
+    </nav>
+
+    <section className="home-section" aria-labelledby="home-workflow-title">
+      <div className="home-section-heading"><span className="home-section-eyebrow">ทีละขั้นตอน</span><h2 id="home-workflow-title">เริ่มต้นคำนวณภาษี</h2><p>จัดการภาษีได้ง่าย ๆ ในไม่กี่ขั้นตอน</p></div>
+      <div className="home-flow-grid">
+        <button type="button" className="home-flow-card" onClick={()=>scrollHome('home-user-types')}><span className="home-flow-icon mint"><UserRound size={25}/></span><span className="home-flow-copy"><strong>ข้อมูลผู้เสียภาษี</strong><small>เลือกประเภทผู้ใช้งานเพื่อเริ่มต้น โดยไม่ต้องกรอกข้อมูลระบุตัวตนจริง</small></span><ArrowRight size={18}/></button>
+        <button type="button" className="home-flow-card" onClick={()=>go('income')}><span className="home-flow-icon peach"><Coins size={25}/></span><span className="home-flow-copy"><strong>รายได้ของคุณ</strong><small>ระบุรายได้ตัวอย่างตามหมวดมาตรา 40(1)–40(8)</small></span><ArrowRight size={18}/></button>
+        <button type="button" className="home-flow-card" onClick={()=>go('deductions')}><span className="home-flow-icon lavender"><Gift size={25}/></span><span className="home-flow-copy"><strong>ค่าลดหย่อน</strong><small>ตอบคำถามและตรวจรายการที่นับแล้วหรือยังรอยืนยัน</small></span><ArrowRight size={18}/></button>
+      </div>
+    </section>
+
+    <section id="home-user-types" className="home-section home-user-section" aria-labelledby="home-user-title">
+      <div className="section-title"><div><h2 id="home-user-title">เลือกประเภทผู้ใช้งาน</h2><p>เริ่มจากลักษณะรายได้ของคุณ · เลือกได้ภายหลัง</p></div></div>
+      <div className="user-grid">{userTypes.map(item => { const Icon = item.icon; return <button className={`user-card ${userType === item.id ? 'chosen' : ''}`} key={item.id} onClick={() => {setUserType(item.id); go('income')}}><span className={`icon-tile ${item.tint}`}><Icon size={23}/></span><strong>{item.title}</strong><small>{item.detail}</small><span className="card-arrow"><ArrowUpRight size={16}/></span></button>})}</div>
+    </section>
+
+    <section className="home-section home-tools-section" aria-labelledby="home-tools-title">
+      <div className="section-title"><div><h2 id="home-tools-title">เครื่องมืออื่น ๆ ในแอป</h2><p>ทางลัดไปยังหน้าที่มีอยู่ในระบบ</p></div></div>
+      <div className="feature-grid">
+        {[{id:'expenses',icon:BriefcaseBusiness,title:'รายได้และค่าใช้จ่าย',desc:'ดูรายการตัวอย่างจากข้อมูลปัจจุบัน'},{id:'chat',icon:MessageCircle,title:'ถาม AI เรื่องภาษี',desc:'ถามคำถามและดูคำตอบพร้อมข้อจำกัด'},{id:'reports',icon:FileText,title:'เอกสารและรายงาน',desc:'ดูสรุปและรายการเอกสารที่ควรตรวจ'}].map(f => {const Icon=f.icon;return <button className="feature-card" key={f.id} onClick={()=>go(f.id)}><span className="feature-icon"><Icon size={21}/></span><span><strong>{f.title}</strong><small>{f.desc}</small></span><ChevronRight size={17}/></button>})}
+      </div>
+    </section>
+    <div className="bottom-tip"><Lightbulb size={22}/><div><strong>เริ่มต้นง่าย ๆ ไม่ต้องรู้เรื่องภาษีมาก่อน</strong><p>ใช้ข้อมูลตัวอย่างเพื่อทดลองระบบ และตรวจสอบกฎกับแหล่งทางการก่อนนำไปใช้จริง</p></div></div>
+    <div className="home-decorative-footer"><span className="home-footer-leaf left"><Leaf size={23}/></span><strong>Sabai Tax Guide อยู่เคียงข้างคุณเสมอ</strong><span className="home-footer-leaf right"><Leaf size={23}/></span><span className="home-hill hill-one"/><span className="home-hill hill-two"/></div>
+  </div>;
 
   const R = getRules(taxYear);
   const RuleSourceBox = () => <div className={`notice ${R.allVerified ? '' : 'warning'}`} style={{marginTop:0}}><BookOpenCheck size={20}/><div><strong>กฎภาษีที่ใช้: ปี {R.year} · {R.allVerified ? STATUS_LABEL.verified : STATUS_LABEL.pending}</strong><p>{R.fallback || taxYear !== R.year ? `ยังไม่มีกฎของปี ${taxYear} ในระบบ จึงใช้ของปี ${R.year} และถือว่ารอตรวจสอบ · ` : ''}{taxYear === '2569' ? 'ปี 2569 ยังไม่มีคู่มือทางการ ทุกรายการจึง “รอตรวจสอบ” · ' : ''}แหล่งอ้างอิง: <a href={R.sourceUrl} target="_blank" rel="noreferrer">คู่มือกรมสรรพากร</a> · ตรวจทานล่าสุด {R.lastReviewed} · วันมีผลบังคับ: ไม่ระบุในแหล่งอ้างอิง</p></div></div>;
